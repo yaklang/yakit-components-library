@@ -387,6 +387,7 @@ import MemoryLibraryOutlinedSvg from './158996-1933.svg?react'
 import StoreOutlinedSvg from './158996-1942.svg?react'
 import PortOutlinedSvg from './158999-2005.svg?react'
 import FileTextOutlinedSvg from './159017-148678.svg?react'
+import CVEOutlinedSvg from './159048-1939.svg?react'
 export const MailOutlined = createIcon(MailOutlinedSvg, 'MailOutlined')
 export const LocationMarkerOutlined = createIcon(LocationMarkerOutlinedSvg, 'LocationMarkerOutlined')
 export const ColorSwatchOutlined = createIcon(ColorSwatchOutlinedSvg, 'ColorSwatchOutlined')
@@ -785,3 +786,4 @@ export const MemoryLibraryOutlined = createIcon(MemoryLibraryOutlinedSvg, 'Memor
 export const StoreOutlined = createIcon(StoreOutlinedSvg, 'StoreOutlined')
 export const PortOutlined = createIcon(PortOutlinedSvg, 'PortOutlined')
 export const FileTextOutlined = createIcon(FileTextOutlinedSvg, 'FileTextOutlined')
+export const CVEOutlined = createIcon(CVEOutlinedSvg, 'CVEOutlined')

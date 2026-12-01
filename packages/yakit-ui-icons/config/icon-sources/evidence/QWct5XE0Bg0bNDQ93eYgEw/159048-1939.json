@@ -1,0 +1,359 @@
+{
+  "captured": {
+    "source": {
+      "format": "local-fig/fig-kiwi",
+      "fileName": "Yakit Design System V1.0.1.fig",
+      "canvasSha256": "3ef8eb4963fe647c2e290fcdcf4743d3a551f4ad1f1a69c91a17c20b8bbdbb27",
+      "nodeId": "159048:1939",
+      "groupNodeId": "46824:1930",
+      "note": "SVG extracted offline from local .fig; not a Figma API export. File key follows the existing icon source collection matched by group and node identities."
+    },
+    "extraction": {
+      "stroke": "Decoded vectorNetworkBlob 45479; exact vertices and Bezier tangents; normalizedSize equals node size; styleID 1 has cornerRadius 0.",
+      "fill": "Decoded fillGeometry command blobs 45482, 45483, 45484; original filled letter outlines retained.",
+      "vectorNetwork": {
+        "vertices": [
+          {
+            "styleID": 1,
+            "position": {
+              "x": 11,
+              "y": 0
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 2,
+              "y": 0
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 0.5857863426208496,
+              "y": 0.5857863426208496
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 0,
+              "y": 2
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 0,
+              "y": 16
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 0.5857863426208496,
+              "y": 17.414213180541992
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 2,
+              "y": 18
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 14,
+              "y": 18
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 15.414213180541992,
+              "y": 17.414213180541992
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 16,
+              "y": 16
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 16,
+              "y": 5
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 10,
+              "y": 0
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 10,
+              "y": 4
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 10.585786819458008,
+              "y": 5.41421365737915
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 12,
+              "y": 6
+            }
+          },
+          {
+            "styleID": 1,
+            "position": {
+              "x": 16,
+              "y": 6
+            }
+          }
+        ],
+        "segments": [
+          {
+            "word0": 1,
+            "start": 0,
+            "startTangent": {
+              "x": 0,
+              "y": 0
+            },
+            "end": 1,
+            "endTangent": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "word0": 1,
+            "start": 1,
+            "startTangent": {
+              "x": -0.5304329991340637,
+              "y": 0
+            },
+            "end": 2,
+            "endTangent": {
+              "x": 0.37507274746894836,
+              "y": -0.37507274746894836
+            }
+          },
+          {
+            "word0": 1,
+            "start": 2,
+            "startTangent": {
+              "x": -0.37507274746894836,
+              "y": 0.37507274746894836
+            },
+            "end": 3,
+            "endTangent": {
+              "x": 0,
+              "y": -0.5304329991340637
+            }
+          },
+          {
+            "word0": 1,
+            "start": 3,
+            "startTangent": {
+              "x": 0,
+              "y": 0
+            },
+            "end": 4,
+            "endTangent": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "word0": 1,
+            "start": 4,
+            "startTangent": {
+              "x": 0,
+              "y": 0.5304329991340637
+            },
+            "end": 5,
+            "endTangent": {
+              "x": -0.37507274746894836,
+              "y": -0.37507274746894836
+            }
+          },
+          {
+            "word0": 1,
+            "start": 5,
+            "startTangent": {
+              "x": 0.37507274746894836,
+              "y": 0.37507274746894836
+            },
+            "end": 6,
+            "endTangent": {
+              "x": -0.5304329991340637,
+              "y": 0
+            }
+          },
+          {
+            "word0": 1,
+            "start": 6,
+            "startTangent": {
+              "x": 0,
+              "y": 0
+            },
+            "end": 7,
+            "endTangent": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "word0": 1,
+            "start": 7,
+            "startTangent": {
+              "x": 0.5304329991340637,
+              "y": 0
+            },
+            "end": 8,
+            "endTangent": {
+              "x": -0.37507274746894836,
+              "y": 0.37507274746894836
+            }
+          },
+          {
+            "word0": 1,
+            "start": 8,
+            "startTangent": {
+              "x": 0.37507274746894836,
+              "y": -0.37507274746894836
+            },
+            "end": 9,
+            "endTangent": {
+              "x": 0,
+              "y": 0.5304329991340637
+            }
+          },
+          {
+            "word0": 1,
+            "start": 9,
+            "startTangent": {
+              "x": 0,
+              "y": 0
+            },
+            "end": 10,
+            "endTangent": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "word0": 1,
+            "start": 10,
+            "startTangent": {
+              "x": 0,
+              "y": 0
+            },
+            "end": 0,
+            "endTangent": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "word0": 1,
+            "start": 11,
+            "startTangent": {
+              "x": 0,
+              "y": 0
+            },
+            "end": 12,
+            "endTangent": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "word0": 1,
+            "start": 12,
+            "startTangent": {
+              "x": 0,
+              "y": 0.5304329991340637
+            },
+            "end": 13,
+            "endTangent": {
+              "x": -0.37507274746894836,
+              "y": -0.37507274746894836
+            }
+          },
+          {
+            "word0": 1,
+            "start": 13,
+            "startTangent": {
+              "x": 0.37507274746894836,
+              "y": 0.37507274746894836
+            },
+            "end": 14,
+            "endTangent": {
+              "x": -0.5304329991340637,
+              "y": 0
+            }
+          },
+          {
+            "word0": 1,
+            "start": 14,
+            "startTangent": {
+              "x": 0,
+              "y": 0
+            },
+            "end": 15,
+            "endTangent": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        ]
+      },
+      "strokeNode": {
+        "id": "159047:1928",
+        "size": {
+          "x": 16,
+          "y": 18
+        },
+        "transform": {
+          "m00": 1,
+          "m01": 0,
+          "m02": 4,
+          "m10": 0,
+          "m11": 1,
+          "m12": 3
+        },
+        "strokeWeight": 2,
+        "strokeAlign": "CENTER",
+        "strokeCap": "ROUND",
+        "strokeJoin": "ROUND",
+        "styleOverrideTable": [
+          {
+            "styleID": 1,
+            "cornerRadius": 0
+          }
+        ]
+      },
+      "variable": {
+        "guid": "34701:3820",
+        "name": "Colors-Use/Neutral/Text 1-Title",
+        "sourceNodeIds": ["159047:1928", "159048:1938"]
+      }
+    }
+  }
+}

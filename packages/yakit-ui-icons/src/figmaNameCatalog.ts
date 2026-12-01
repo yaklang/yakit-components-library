@@ -2714,6 +2714,13 @@ export const figmaIconNameCatalog = [
     sourceStatus: 'current',
   },
   {
+    exportName: 'CVEOutlined',
+    figmaName: 'Outline/CVE',
+    family: 'outline',
+    sourceNodeId: '159048:1939',
+    sourceStatus: 'current',
+  },
+  {
     exportName: 'MailSolid',
     figmaName: 'Solid/Mail',
     family: 'solid',
