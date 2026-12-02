@@ -1562,6 +1562,10 @@
     "159017:148678": {
       "exportName": "FileTextOutlined",
       "file": "outline/159017-148678.svg"
+    },
+    "159048:1939": {
+      "exportName": "CVEOutlined",
+      "file": "outline/159048-1939.svg"
     }
   },
   "rules": {

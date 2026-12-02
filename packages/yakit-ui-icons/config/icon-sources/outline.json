@@ -5611,6 +5611,50 @@
           }
         ]
       }
+    },
+    {
+      "nodeId": "159048:1939",
+      "name": "Outline/CVE",
+      "groupNodeId": "46824:1930",
+      "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/159048-1939.svg",
+      "nodeType": "COMPONENT",
+      "nodeSize": {
+        "width": 24,
+        "height": 24
+      },
+      "colorBindings": {
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "sourceNodeIds": ["159047:1928", "159048:1938"],
+            "fallbackHex": "#353639",
+            "targets": [
+              {
+                "locator": [0],
+                "attribute": "stroke",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [2],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [3],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/159048-1939.json"
     }
   ]
 }
