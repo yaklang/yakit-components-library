@@ -1,5 +1,11 @@
 # @yakit-libs/yakit-ui-icons
 
+## 0.3.5
+
+### Patch Changes
+
+- 3ab0509: 新增 `CVEOutlined` 图标，可从包根入口或 `@yakit-libs/yakit-ui-icons/outline` 导入。文件外框默认线宽为 1.5，支持调整描边宽度，CVE 字母保留填充。
+
 ## 0.3.4
 
 ### Patch Changes
