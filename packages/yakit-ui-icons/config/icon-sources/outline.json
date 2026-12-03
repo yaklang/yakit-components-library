@@ -531,14 +531,28 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/1-2157.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159027:29800"],
+            "targets": [
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
       "nodeType": "COMPONENT",
       "nodeSize": {
         "width": 24,
         "height": 24
-      }
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/1-2157.json"
     },
     {
       "nodeId": "1:2159",
@@ -752,10 +766,38 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/37690-1987.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159027:29792", "159027:29794", "159027:29795"],
+            "targets": [
+              {
+                "locator": [3],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [4],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [5],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
-      "nodeType": "COMPONENT"
+      "nodeType": "COMPONENT",
+      "nodeSize": {
+        "width": 24,
+        "height": 24
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/37690-1987.json"
     },
     {
       "nodeId": "37690:1986",
@@ -1484,10 +1526,33 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/1-2269.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159027:1991", "159027:2718"],
+            "targets": [
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [2],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
-      "nodeType": "COMPONENT"
+      "nodeType": "COMPONENT",
+      "nodeSize": {
+        "width": 24,
+        "height": 24
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/1-2269.json"
     },
     {
       "nodeId": "1:2271",
@@ -2061,10 +2126,33 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/1-2293.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159027:3011", "159027:3208"],
+            "targets": [
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [2],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
-      "nodeType": "COMPONENT"
+      "nodeType": "COMPONENT",
+      "nodeSize": {
+        "width": 24,
+        "height": 24
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/1-2293.json"
     },
     {
       "nodeId": "1:2295",
@@ -2087,14 +2175,33 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/1-2297.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159027:29802", "159027:29804"],
+            "targets": [
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [2],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
       "nodeType": "COMPONENT",
       "nodeSize": {
         "width": 24,
         "height": 24
-      }
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/1-2297.json"
     },
     {
       "nodeId": "1:2299",
@@ -2861,14 +2968,38 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/1-2395.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159027:29796", "159027:29798", "159027:29799"],
+            "targets": [
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [2],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [3],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
       "nodeType": "COMPONENT",
       "nodeSize": {
         "width": 24,
         "height": 24
-      }
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/1-2395.json"
     },
     {
       "nodeId": "1:2397",
@@ -3376,14 +3507,28 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/1-2463.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159027:1989"],
+            "targets": [
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
       "nodeType": "COMPONENT",
       "nodeSize": {
         "width": 24,
         "height": 24
-      }
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/1-2463.json"
     },
     {
       "nodeId": "1:2465",
@@ -3571,14 +3716,28 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/1-2489.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159027:1987"],
+            "targets": [
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
       "nodeType": "COMPONENT",
       "nodeSize": {
         "width": 24,
         "height": 24
-      }
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/1-2489.json"
     },
     {
       "nodeId": "1:2491",
@@ -4866,14 +5025,33 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/46767-87743.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159027:1984", "159027:1986"],
+            "targets": [
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [2],
+                "attribute": "fill",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
       "nodeType": "COMPONENT",
       "nodeSize": {
         "width": 24,
         "height": 24
-      }
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/46767-87743.json"
     },
     {
       "nodeId": "46767:87745",
@@ -5320,17 +5498,23 @@
           {
             "figmaVariableId": "VariableID:34701:3820",
             "fallbackHex": "#353639",
-            "sourceNodeIds": ["48020:208993"],
+            "sourceNodeIds": ["48020:208993", "159027:1982"],
             "targets": [
               {
                 "locator": [0],
                 "attribute": "stroke",
                 "expectedValue": "#353639"
+              },
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
               }
             ]
           }
         ]
-      }
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/48020-208994.json"
     },
     {
       "nodeId": "48020:208997",
@@ -5348,17 +5532,23 @@
           {
             "figmaVariableId": "VariableID:34701:3820",
             "fallbackHex": "#353639",
-            "sourceNodeIds": ["48020:208996"],
+            "sourceNodeIds": ["48020:208996", "159027:1980"],
             "targets": [
               {
                 "locator": [0],
                 "attribute": "stroke",
                 "expectedValue": "#353639"
+              },
+              {
+                "locator": [1],
+                "attribute": "fill",
+                "expectedValue": "#353639"
               }
             ]
           }
         ]
-      }
+      },
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/48020-208997.json"
     },
     {
       "nodeId": "48020:209000",
@@ -5613,10 +5803,10 @@
       }
     },
     {
-      "nodeId": "159048:1939",
+      "nodeId": "159022:1994",
       "name": "Outline/CVE",
       "groupNodeId": "46824:1930",
-      "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/159048-1939.svg",
+      "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/159022-1994.svg",
       "nodeType": "COMPONENT",
       "nodeSize": {
         "width": 24,
@@ -5627,7 +5817,7 @@
         "bindings": [
           {
             "figmaVariableId": "VariableID:34701:3820",
-            "sourceNodeIds": ["159047:1928", "159048:1938"],
+            "sourceNodeIds": ["159022:1992", "159022:1993"],
             "fallbackHex": "#353639",
             "targets": [
               {
@@ -5654,7 +5844,7 @@
           }
         ]
       },
-      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/159048-1939.json"
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/159022-1994.json"
     }
   ]
 }

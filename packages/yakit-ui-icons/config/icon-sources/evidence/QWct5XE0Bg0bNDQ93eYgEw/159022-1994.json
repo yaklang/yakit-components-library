@@ -3,14 +3,15 @@
     "source": {
       "format": "local-fig/fig-kiwi",
       "fileName": "Yakit Design System V1.0.1.fig",
-      "canvasSha256": "3ef8eb4963fe647c2e290fcdcf4743d3a551f4ad1f1a69c91a17c20b8bbdbb27",
-      "nodeId": "159048:1939",
+      "canvasSha256": "827064137f1f97d0cdf10d18a188262aaedd7d15442639ca96299c9216ec12a4",
+      "nodeId": "159022:1994",
       "groupNodeId": "46824:1930",
-      "note": "SVG extracted offline from local .fig; not a Figma API export. File key follows the existing icon source collection matched by group and node identities."
+      "note": "Local .fig identity migration. Geometry blobs and transforms match the previous CVE artwork; reuse its verified centerline SVG with current child IDs. Public export is preserved; internal SVG filename follows the current node identity.",
+      "previousNodeId": "159048:1939"
     },
     "extraction": {
-      "stroke": "Decoded vectorNetworkBlob 45479; exact vertices and Bezier tangents; normalizedSize equals node size; styleID 1 has cornerRadius 0.",
-      "fill": "Decoded fillGeometry command blobs 45482, 45483, 45484; original filled letter outlines retained.",
+      "stroke": "Current vectorNetworkBlob 45676; content matches the previously extracted centerline network.",
+      "fill": "Current fillGeometry blobs 45679, 45680, 45681; content matches the existing filled letter outlines.",
       "vectorNetwork": {
         "vertices": [
           {
@@ -325,7 +326,7 @@
         ]
       },
       "strokeNode": {
-        "id": "159047:1928",
+        "id": "159022:1992",
         "size": {
           "x": 16,
           "y": 18
@@ -350,9 +351,13 @@
         ]
       },
       "variable": {
-        "guid": "34701:3820",
+        "guid": "159022:1983",
+        "publishedGuid": "34701:3820",
+        "assetKey": "f7fbc3374c52174ab1606aa7c25d8ca4d1e52cb0",
+        "version": "38864:278",
         "name": "Colors-Use/Neutral/Text 1-Title",
-        "sourceNodeIds": ["159047:1928", "159048:1938"]
+        "sourceNodeIds": ["159022:1992", "159022:1993"],
+        "note": "Paint assetRef resolves through local library proxy 159022:1983 to published variable 34701:3820; colorBindings uses the published identity."
       }
     }
   }

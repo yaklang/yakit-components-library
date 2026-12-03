@@ -1,0 +1,51 @@
+{
+  "captured": {
+    "source": {
+      "format": "local-fig/fig-kiwi",
+      "fileName": "Yakit Design System V1.0.1.fig",
+      "canvasSha256": "827064137f1f97d0cdf10d18a188262aaedd7d15442639ca96299c9216ec12a4",
+      "nodeId": "1:2157",
+      "groupNodeId": "46824:1930",
+      "note": "Prepared offline from the user-provided local .fig; this is not a Figma API export."
+    },
+    "reuse": {
+      "sourceSvgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/1-2157.svg",
+      "sourceSvgSha256": "1e073f19e0a12cae4da754e7ad00d352007030d3cf30cf6ec6121d030aaae89e",
+      "reason": "The existing repository raw SVG preserves the real 2px stroked vector geometry, already verified against the latest local FIG; only newly added ELLIPSE layers are appended as filled circles."
+    },
+    "newEllipseLayers": [
+      {
+        "id": "159027:29800",
+        "name": "Ellipse 182",
+        "type": "ELLIPSE",
+        "size": {
+          "x": 2,
+          "y": 2
+        },
+        "transform": {
+          "m00": 1,
+          "m01": 0,
+          "m02": 11,
+          "m10": 0,
+          "m11": 1,
+          "m12": 11
+        },
+        "visible": true,
+        "opacity": 1,
+        "fill": "#353639",
+        "fillOpacity": 1,
+        "blendMode": "NORMAL",
+        "variableId": "VariableID:34701:3820",
+        "strokeWeightMetadata": 1,
+        "strokePaintCount": 0,
+        "cx": 12,
+        "cy": 12
+      }
+    ],
+    "hiddenLayers": [],
+    "layerOrder": {
+      "directChildren": "Existing visible stroked vector layer first, followed by the listed new ELLIPSE layers in latest FIG parentIndex order.",
+      "svgRootChildren": "Existing path content first; new circles occupy locators [1]."
+    }
+  }
+}
