@@ -10,6 +10,12 @@ pnpm add @yakit-libs/yakit-ui react react-dom
 
 UI 组件使用的公共图标来自独立图标包 `@yakit-libs/yakit-ui-icons`。如果业务代码也需要使用这些图标，运行 `pnpm add @yakit-libs/yakit-ui-icons` 安装，然后从图标包按需导入。
 
+**从 UI 0.2.3 升级到 0.3.0 时**，请替换所有从 UI 根入口或 `@yakit-libs/yakit-ui/icons` 及其子路径导入的公共图标。Icons 0.3.6 的 npm README 中提到的 UI 兼容入口适用于 UI 0.2.3，UI 0.3.0 已移除这些入口。例如，原先从 `@yakit-libs/yakit-ui/icons/outline` 导入的搜索图标改为：
+
+```tsx
+import { SearchOutlined } from '@yakit-libs/yakit-ui-icons/outline'
+```
+
 图标的使用示例、样式和 API 见[独立图标包文档](https://github.com/yaklang/yakit-components-library/tree/main/packages/yakit-ui-icons#readme)。
 
 ## 使用组件和样式

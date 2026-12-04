@@ -4,19 +4,41 @@ import { env, manifestAt, record, save, tagCommit } from './batch-state.mjs'
 import { evidence, verified } from './prepare-batch.mjs'
 import { checkedFile } from './storybook-release.mjs'
 
+const rejectedPublishCodes = new Set([
+  // Registry refusal. A version conflict may use the same status and is handled first.
+  'E400',
+  'E401',
+  'E403',
+  'E404',
+  'E405',
+  'E413',
+  'E415',
+  'E422',
+  'E429',
+  // Authentication and package validation failures before npm can publish.
+  'ENEEDAUTH',
+  'EOTP',
+  'EPRIVATE',
+  'EUNSCOPED',
+  'EBADSEMVER',
+  'EINVALIDPACKAGENAME',
+  'EJSONPARSE',
+])
+
 export function outcome(result) {
   if (result.status === 0) return 'published'
+  if (result.error?.code === 'ENOENT') return 'rejected'
+  if (result.status == null) return 'sending'
   const log = (result.stderr || '') + '\n' + (result.stdout || '')
+  const code = /^npm (?:error|ERR!) code (\w+)\s*$/im.exec(log)?.[1]?.toUpperCase()
+  if (/cannot publish over|previously published|EPUBLISHCONFLICT|version.*already exists/i.test(log)) return 'sending'
   if (
-    /npm (?:error|ERR!) code (?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED)\b/i.test(log) &&
+    ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED'].includes(code) &&
     /PUT https:\/\/registry\.npmjs\.org\//i.test(log) &&
-    !/responded|previously published/i.test(log)
+    !/responded/i.test(log)
   )
     return 'rejected'
-  if (/cannot publish over|previously published|EPUBLISHCONFLICT|version.*already exists/i.test(log)) return 'sending'
-  if (/\bnpm (?:error|ERR!) code (?:E401|E403|ENEEDAUTH|EOTP)\b/i.test(log) || result.error?.code === 'ENOENT')
-    return 'rejected'
-  return 'sending'
+  return rejectedPublishCodes.has(code) ? 'rejected' : 'sending'
 }
 export async function confirm(entry, { fetcher = fetch, sleep = delay, attempts = 6 } = {}) {
   for (let attempt = 0; attempt < attempts; attempt++) {

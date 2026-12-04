@@ -37,7 +37,7 @@ env:
 
 jobs:
   route:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || github.event.pull_request.merged == true
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -45,9 +45,21 @@ jobs:
       statuses: write
       pull-requests: read
     outputs:
+      manual_ref_check: ${{ steps.manual_ref.outcome }}
       mode: ${{ steps.route.outputs.mode }}
       artifact: ${{ steps.route.outputs.artifact }}
     steps:
+      - name: Check manual release branch
+        id: manual_ref
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            message='手动发布只能选择 main 分支。请重新点击 Run workflow，在分支列表选择 main 后运行。'
+            printf '::error::%s\n' "$message"
+            printf '## 发布分支错误\n\n%s\n\n本次选择的 Git 引用：\n\n    %s\n' "$message" "$GITHUB_REF" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
@@ -455,7 +467,7 @@ jobs:
 
   summary:
     needs: [route, manage-pr, prepare-release, build-and-test, verify-artifacts, publish-icons, publish-ui, release-icons, release-ui]
-    if: always() && (github.event.pull_request.merged == true || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: always() && (github.event.pull_request.merged == true || needs.route.outputs.manual_ref_check == 'success')
     runs-on: ubuntu-latest
     permissions:
       actions: read

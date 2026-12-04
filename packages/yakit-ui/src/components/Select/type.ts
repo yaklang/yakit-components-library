@@ -9,7 +9,17 @@ import type { CSSProperties, ReactElement, ReactNode } from 'react'
 export type SelectSize = 'small' | 'medium' | 'large'
 export type SelectRef = BaseSelectRef
 
-type SelectPart = 'root' | 'prefix' | 'suffix' | 'input' | 'placeholder' | 'content' | 'item' | 'itemRemove' | 'clear'
+type SelectPart =
+  | 'root'
+  | 'prefix'
+  | 'suffix'
+  | 'input'
+  | 'placeholder'
+  | 'content'
+  | 'item'
+  | 'itemContent'
+  | 'itemRemove'
+  | 'clear'
 type SelectParts<T> = Partial<Record<SelectPart, T>> & {
   popup?: Partial<Record<'root' | 'listItem' | 'list', T>>
 }

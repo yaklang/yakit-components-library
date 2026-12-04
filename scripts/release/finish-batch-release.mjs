@@ -55,54 +55,89 @@ export async function attach(tag, file, zip, source, service = assets) {
   ))
     service.remove(old.id)
 }
-async function finish() {
-  const m = await evidence()
-  const entry = m.releases.find((p) => p.name === env.PACKAGE_NAME)
-  const sha = m.workflowCommitSha
-  const tag = entry.identity
-  const state = record(sha, entry.name, entry.version)
-  if (tagCommit(entry.name, entry.version) !== sha && (state?.phase !== 'published' || state.source !== sha))
-    throw Error('缺少该包的 npm 成功记录')
-  const zip = m.offlineStorybook
-  const file = await checkedFile(verified, zip.filename, zip.sha256)
-  const hasBatch = git('ls-tree', '--name-only', sha, '--', planFile) === planFile
-  const batch = hasBatch ? JSON.parse(git('show', sha + ':' + planFile)) : null
-  const legacyNotes = () =>
-    git('show', sha + ':' + directory(entry.name) + '/CHANGELOG.md')
-      .split(/^## /m)
-      .find((s) => s.startsWith(entry.version + '\n'))
-      ?.slice(entry.version.length)
-      .trim()
-  if (batch) batch.details[entry.name].prs = sourcePRs(entry.name, batch.base, sha, batch.details[entry.name].prs)
-  let detail = batch?.details[entry.name]
+function readBatch(sha) {
+  return git('ls-tree', '--name-only', sha, '--', planFile) === planFile
+    ? JSON.parse(git('show', sha + ':' + planFile))
+    : null
+}
+
+function companionRelease(name, version, sha, batch) {
+  // Each recovery points to the batch it replaces. Follow those links even if
+  // main has since released a newer version of the companion package.
+  while (batch?.source && batch.companions?.[name] === version) {
+    const previous = batch.source
+    if (previous === sha || !ancestor(previous, sha)) break
+    sha = previous
+    batch = readBatch(sha)
+    if (batch?.scope.some((p) => p.name === name && p.version === version)) return { name, version, sha, batch }
+  }
+  throw Error('找不到同批包的原始发布记录：' + name + '@' + version)
+}
+
+function releaseMetadata({ name, version, sha, batch }) {
+  const tag = name + '@' + version
+  const tagged = tagCommit(name, version)
+  if (tagged && tagged !== sha) throw Error('同版本 tag 指向不同提交：' + tag)
+  if (!tagged) {
+    const state = record(sha, name, version)
+    if (state?.phase !== 'published' || state.source !== sha) throw Error('缺少该包的 npm 成功记录：' + tag)
+  }
+  const detail = batch?.details[name]
+  let notes = detail?.notes
+  let base = batch?.base
   if (!detail) {
-    const first = anchor(sha, entry.name, entry.version)
+    notes = git('show', sha + ':' + directory(name) + '/CHANGELOG.md')
+      .split(/^## /m)
+      .find((s) => s.startsWith(version + '\n'))
+      ?.slice(version.length)
+      .trim()
+    const first = anchor(sha, name, version)
     const parent = first + '^1'
     const old =
       git('rev-list', '--parents', '-1', first).includes(' ') &&
-      git('ls-tree', parent, '--', directory(entry.name) + '/package.json')
-    const base = old && tagCommit(entry.name, manifestAt(parent, entry.name).version)
-    detail = { notes: legacyNotes(), prs: sourcePRs(entry.name, base, sha) }
+      git('ls-tree', parent, '--', directory(name) + '/package.json')
+    base = old && tagCommit(name, manifestAt(parent, name).version)
   }
-  const notes = packageNotes(detail)
-  if (!notes) throw Error('缺少该版本的发布说明')
+  const body = packageNotes({ notes, prs: sourcePRs(name, base, sha, detail?.prs) })
+  if (!body) throw Error('缺少该版本的发布说明：' + tag)
+  return { name, version, tag, sha, body }
+}
+
+function reconcile({ name, version, tag, sha, body }) {
+  execFileSync(process.execPath, ['scripts/release/reconcile-github-metadata.mjs'], {
+    stdio: 'inherit',
+    env: {
+      ...env,
+      RELEASE_REPOSITORY: env.GITHUB_REPOSITORY,
+      RELEASE_TAG: tag,
+      RELEASE_COMMIT: sha,
+      PACKAGE_NAME: name,
+      PACKAGE_VERSION: version,
+      RELEASE_NOTES: body,
+    },
+  })
+}
+
+export async function finishReleasePages(entry, sha, file, zip, ensurePage = reconcile, attachZip = attach) {
+  const batch = readBatch(sha)
+  const finishPage = async (release) => {
+    const metadata = releaseMetadata(release)
+    await ensurePage(metadata)
+    await attachZip(metadata.tag, file, zip, sha)
+  }
+  await finishPage({ name: entry.name, version: entry.version, sha, batch })
+  for (const [name, version] of Object.entries(batch?.companions || {}))
+    await finishPage(companionRelease(name, version, sha, batch))
+}
+
+async function finish() {
+  const m = await evidence()
+  const entry = m.releases.find((p) => p.name === env.PACKAGE_NAME)
+  const zip = m.offlineStorybook
+  const file = await checkedFile(verified, zip.filename, zip.sha256)
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      execFileSync(process.execPath, ['scripts/release/reconcile-github-metadata.mjs'], {
-        stdio: 'inherit',
-        env: {
-          ...env,
-          RELEASE_REPOSITORY: env.GITHUB_REPOSITORY,
-          RELEASE_TAG: tag,
-          RELEASE_COMMIT: sha,
-          PACKAGE_NAME: entry.name,
-          PACKAGE_VERSION: entry.version,
-          RELEASE_NOTES: notes,
-        },
-      })
-      await attach(tag, file, zip, sha)
-      for (const [name, version] of Object.entries(batch?.companions || {}))
-        await attach(name + '@' + version, file, zip, sha)
+      await finishReleasePages(entry, m.workflowCommitSha, file, zip)
       return
     } catch (error) {
       if (attempt === 3) throw error

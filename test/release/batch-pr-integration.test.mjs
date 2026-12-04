@@ -5,6 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { pendingNotes } from '../../scripts/release/batch-route.mjs'
 import { prepareReviewedBatch } from '../../scripts/release/manage-batch-pr.mjs'
+import { attach, finishReleasePages } from '../../scripts/release/finish-batch-release.mjs'
 import { anchor, directory, git, ICONS, isBatchStale, planFile, read, UI } from '../../scripts/release/batch-state.mjs'
 
 function releaseRepository(t) {
@@ -135,4 +136,63 @@ test('Icons source drift leaves UI-only recovery fresh; a joint recovery must re
   const batch = { kind: 'recovery', base, scope: [{ name: UI }] }
   assert.equal(isBatchStale(batch, parent), false)
   assert.equal(isBatchStale({ ...batch, scope: [...batch.scope, { name: ICONS }] }, parent), true)
+})
+
+test('UI recovery recreates the missing original Icons release and attaches the repaired ZIP to both pages', async (t) => {
+  const { changeset, commit } = releaseRepository(t)
+  changeset('button', UI, 'minor', 'New button')
+  changeset('icons', ICONS, 'patch', 'Original icons')
+  const base = commit('changesets')
+  await prepareReviewedBatch({ kind: 'version', names: [ICONS, UI], frozen: [] }, base)
+  const original = commit('Version Packages')
+  const iconsTag = ICONS + '@0.2.10'
+  git('tag', iconsTag, original)
+
+  const repair = async (source, text) => {
+    changeset('repair', UI, 'patch', text)
+    const head = commit(text)
+    await prepareReviewedBatch({ kind: 'recovery', run: '99', source, names: [UI], frozen: [UI] }, head)
+    return commit('reviewed UI recovery')
+  }
+  const first = await repair(original, 'Repair button')
+  const fixed = await repair(first, 'Final UI fix')
+  const uiTag = UI + '@0.3.0'
+  git('tag', uiTag, fixed)
+
+  const pages = new Map()
+  const uploads = []
+  const ensurePage = (metadata) => {
+    if (!pages.has(metadata.tag)) pages.set(metadata.tag, { ...metadata, assets: [] })
+  }
+  const service = {
+    get: (tag) => pages.get(tag).assets,
+    upload: (tag, file, source) => {
+      uploads.push({ tag, file, source })
+      pages.get(tag).assets.push({ name: zip.filename, digest: 'sha256:' + zip.sha256, label: 'yakit-docs:' + source })
+    },
+  }
+  const zip = { filename: 'storybook-ui-0.3.0-icons-0.2.10.zip', sha256: 'repaired-digest' }
+  const finish = () =>
+    finishReleasePages(
+      { name: UI, version: '0.3.0' },
+      fixed,
+      'repaired.zip',
+      zip,
+      ensurePage,
+      (tag, file, zip, source) => attach(tag, file, zip, source, service),
+    )
+  await finish()
+  await finish()
+  assert.deepEqual(
+    uploads,
+    [uiTag, iconsTag].map((tag) => ({ tag, file: 'repaired.zip', source: fixed })),
+  )
+  assert.equal(pages.get(iconsTag).sha, original)
+  assert.match(pages.get(iconsTag).body, /Original icons/)
+  assert.doesNotMatch(pages.get(iconsTag).body, /button|Final UI fix/)
+  assert.equal(pages.get(uiTag).sha, fixed)
+  assert.match(pages.get(uiTag).body, /Final UI fix/)
+
+  git('tag', '-f', iconsTag, fixed)
+  await assert.rejects(finish(), /tag 指向不同提交/)
 })

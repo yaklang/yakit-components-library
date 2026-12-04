@@ -81,10 +81,22 @@ test('exit zero succeeds even before npm metadata is visible; timeouts and confl
   assert.equal(outcome({ status: 0 }), 'published')
   for (const stderr of [
     'npm error code ECONNRESET',
+    'npm error code ETIMEDOUT',
+    'npm error code E408',
+    'npm error code E409',
+    'npm error code E503',
+    'npm error code E422\nnpm error version already exists',
     'npm error code E403\ncannot publish over previously published version',
   ])
     assert.equal(outcome({ status: 1, stderr }), 'sending')
-  assert.equal(outcome({ status: 1, stderr: 'npm error code E401' }), 'rejected')
+  for (const code of ['E401', 'E400', 'E422', 'EPRIVATE', 'EBADSEMVER', 'EINVALIDPACKAGENAME', 'EJSONPARSE'])
+    assert.equal(outcome({ status: 1, stderr: 'npm error code ' + code }), 'rejected', code)
+  assert.equal(
+    outcome({ status: 1, stderr: 'npm ERR! code ECONNREFUSED\nPUT https://registry.npmjs.org/pkg' }),
+    'rejected',
+  )
+  assert.equal(outcome({ status: 1, stderr: 'npm error code ECONNREFUSED' }), 'sending')
+  assert.equal(outcome({ status: null, signal: 'SIGTERM', stderr: 'npm error code E422' }), 'sending')
   const entry = { name: UI, version: '0.3.0', tarball: { integrity: 'sha512-abc' } }
   await assert.rejects(
     confirm(entry, { fetcher: async () => new Response(null, { status: 404 }), attempts: 1 }),
@@ -187,12 +199,18 @@ test('exit zero reaches metadata without polling and a rejected sibling can retr
       },
       publish: () => {
         events.push(name + ' npm')
-        return { status, stderr: status ? 'npm error code E403' : '' }
+        return {
+          status,
+          stderr: status
+            ? 'npm error code E422\nnpm error 422 Unprocessable Entity - PUT https://registry.npmjs.org/pkg'
+            : '',
+        }
       },
       reconcile: () => assert.fail('unexpected registry query'),
     })
   await send('icons', 0)
   await assert.rejects(send('ui', 1), /明确拒绝/)
+  assert.equal(states.ui, 'rejected')
   await send('icons', 0)
   await send('ui', 0)
   assert.deepEqual(

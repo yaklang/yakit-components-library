@@ -117,6 +117,21 @@ test('normal and recovery publication share one global lock', () => {
   assert.doesNotMatch(source, /group:[^\n]*(?:github\.ref|github\.workflow)/)
 })
 
+test('manual dispatch reaches the branch check before checkout and reports an invalid ref', () => {
+  const jobs = extractWorkflowJobs(workflow('publish.yml'))
+  const route = jobs.get('route')
+  assert.match(
+    route,
+    /^    if: github\.event_name == 'workflow_dispatch' \|\| github\.event\.pull_request\.merged == true$/m,
+  )
+  const beforeCheckout = route.split('uses: actions/checkout@')[0]
+  assert.match(beforeCheckout, /id: manual_ref\n\s+if: github\.event_name == 'workflow_dispatch'/)
+  assert.match(beforeCheckout, /"\$GITHUB_REF" != refs\/heads\/main/)
+  assert.match(beforeCheckout, /::error::[\s\S]*GITHUB_STEP_SUMMARY[\s\S]*exit 1/)
+  assert.match(route, /manual_ref_check: \$\{\{ steps\.manual_ref\.outcome \}\}/)
+  assert.match(jobs.get('summary'), /needs\.route\.outputs\.manual_ref_check == 'success'/)
+})
+
 test('verification artifacts are retained for the recovery window', () => {
   const source = workflow('publish.yml')
   const retentions = [...source.matchAll(/retention-days:\s*(\d+)/g)].map((match) => Number(match[1]))

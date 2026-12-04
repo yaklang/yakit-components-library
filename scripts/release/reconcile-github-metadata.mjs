@@ -15,6 +15,7 @@ const tag = requiredEnvironment('RELEASE_TAG')
 const commit = requiredEnvironment('RELEASE_COMMIT')
 const packageName = requiredEnvironment('PACKAGE_NAME')
 const packageVersion = requiredEnvironment('PACKAGE_VERSION')
+const notes = process.env.RELEASE_NOTES
 const token = requiredEnvironment('GITHUB_TOKEN')
 const supportedPackageNames = new Set(['yakit-ui', '@yakit-libs/yakit-ui', '@yakit-libs/yakit-ui-icons'])
 
@@ -76,7 +77,7 @@ try {
 if (!release) {
   release = await github('POST', '/releases', {
     make_latest: 'legacy',
-    body: process.env.RELEASE_NOTES || `Automated release for ${packageName}@${packageVersion}.`,
+    body: notes || `Automated release for ${packageName}@${packageVersion}.`,
     draft: false,
     generate_release_notes: false,
     name: tag,
@@ -85,6 +86,8 @@ if (!release) {
   })
 } else if (release.tag_name !== tag) {
   throw new Error('existing GitHub release has conflicting tag metadata')
+} else if (notes && release.body !== notes) {
+  release = await github('PATCH', `/releases/${release.id}`, { body: notes })
 }
 
 console.log(

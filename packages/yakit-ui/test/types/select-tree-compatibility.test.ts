@@ -12,9 +12,12 @@ type Assert<T extends true> = T
 type SameContract<A, B> = [A, B, keyof A] extends [B, A, keyof B] ? (keyof B extends keyof A ? true : false) : false
 type Option = { label: string; value: number; slug: string }
 type PreviousSelect = Omit<AntSelectProps<number, Option>, 'size'> & { size?: SelectSize }
+type ObjectForm<T> = Exclude<NonNullable<T>, (...args: never[]) => unknown>
 
 export type PublicContracts = [
   Assert<SameContract<Omit<SelectProps<number, Option>, 'onOptionDelete' | 'checkbox'>, PreviousSelect>>,
+  Assert<SameContract<ObjectForm<SelectProps['classNames']>, ObjectForm<PreviousSelect['classNames']>>>,
+  Assert<SameContract<ObjectForm<SelectProps['styles']>, ObjectForm<PreviousSelect['styles']>>>,
   Assert<SameContract<SelectRef, RefSelectProps>>,
   Assert<SameContract<YakitTreeProps, TreeProps>>,
   Assert<SameContract<YakitSelectToken, Partial<SelectToken>>>,
