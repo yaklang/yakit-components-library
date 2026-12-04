@@ -1,0 +1,78 @@
+{
+  "captured": {
+    "source": {
+      "format": "local-fig/fig-kiwi",
+      "fileName": "Yakit Design System V1.0.1.fig",
+      "canvasSha256": "827064137f1f97d0cdf10d18a188262aaedd7d15442639ca96299c9216ec12a4",
+      "nodeId": "1:2269",
+      "groupNodeId": "46824:1930",
+      "note": "Prepared offline from the user-provided local .fig; this is not a Figma API export."
+    },
+    "reuse": {
+      "sourceSvgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/1-2269.svg",
+      "sourceSvgSha256": "a7a083c7671d4e5ed471b6c11d8162ddbe61426ed0978eb9623d9d75d7f9bf88",
+      "reason": "The existing repository raw SVG preserves the real 2px stroked vector geometry, already verified against the latest local FIG; only newly added ELLIPSE layers are appended as filled circles."
+    },
+    "newEllipseLayers": [
+      {
+        "id": "159027:1991",
+        "name": "Ellipse 181",
+        "type": "ELLIPSE",
+        "size": {
+          "x": 2,
+          "y": 2
+        },
+        "transform": {
+          "m00": -1,
+          "m01": 0,
+          "m02": 16,
+          "m10": 0,
+          "m11": 1,
+          "m12": 9
+        },
+        "visible": true,
+        "opacity": 1,
+        "fill": "#353639",
+        "fillOpacity": 1,
+        "blendMode": "NORMAL",
+        "variableId": "VariableID:34701:3820",
+        "strokeWeightMetadata": 1,
+        "strokePaintCount": 0,
+        "cx": 15,
+        "cy": 10
+      },
+      {
+        "id": "159027:2718",
+        "name": "Ellipse 182",
+        "type": "ELLIPSE",
+        "size": {
+          "x": 2,
+          "y": 2
+        },
+        "transform": {
+          "m00": -1,
+          "m01": 0,
+          "m02": 10,
+          "m10": 0,
+          "m11": 1,
+          "m12": 9
+        },
+        "visible": true,
+        "opacity": 1,
+        "fill": "#353639",
+        "fillOpacity": 1,
+        "blendMode": "NORMAL",
+        "variableId": "VariableID:34701:3820",
+        "strokeWeightMetadata": 1,
+        "strokePaintCount": 0,
+        "cx": 9,
+        "cy": 10
+      }
+    ],
+    "hiddenLayers": [],
+    "layerOrder": {
+      "directChildren": "Existing visible stroked vector layer first, followed by the listed new ELLIPSE layers in latest FIG parentIndex order.",
+      "svgRootChildren": "Existing path content first; new circles occupy locators [1], [2]."
+    }
+  }
+}

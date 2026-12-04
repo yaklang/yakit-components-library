@@ -2717,7 +2717,7 @@ export const figmaIconNameCatalog = [
     exportName: 'CVEOutlined',
     figmaName: 'Outline/CVE',
     family: 'outline',
-    sourceNodeId: '159048:1939',
+    sourceNodeId: '159022:1994',
     sourceStatus: 'current',
   },
   {

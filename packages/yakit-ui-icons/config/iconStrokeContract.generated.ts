@@ -522,7 +522,7 @@ export const outlineStrokeContract = {
   '1-2157.svg': {
     classification: 'adjustable',
     file: '1-2157.svg',
-    sha256: '90dae9fbc585b684bddff68a85e52004aea63ce2110b77f338a713aa4811a0f9',
+    sha256: '98549081e87ec050857437413f8f6dfa56f16b6bc19f68a0ec822cbb0f99c808',
     targets: [
       {
         element: 'path',
@@ -1354,7 +1354,7 @@ export const outlineStrokeContract = {
   '1-2269.svg': {
     classification: 'adjustable',
     file: '1-2269.svg',
-    sha256: '0d0958e95eed6a56f2af7b377fdc9be636231d65856ccaf430e24595ffb80c98',
+    sha256: 'c5548f11deca03fbfda11da91dd2529643c1b1cd2f9601ffccaf5d1637a8fc3a',
     targets: [
       {
         element: 'path',
@@ -1526,7 +1526,7 @@ export const outlineStrokeContract = {
   '1-2293.svg': {
     classification: 'adjustable',
     file: '1-2293.svg',
-    sha256: '09957688fb925aad36b6639a1b3c932035ff587ee1c26539efd8dc54f86887a2',
+    sha256: '487feee481a403ab28129048a8ce6255279d9e7a74e80b1ac21ab9d7ea7fb9c4',
     targets: [
       {
         element: 'path',
@@ -1556,7 +1556,7 @@ export const outlineStrokeContract = {
   '1-2297.svg': {
     classification: 'adjustable',
     file: '1-2297.svg',
-    sha256: '7dae672d6eb86289812fb44a644c1aadab64b6df5ac680c1acb5da4c18e3fefe',
+    sha256: '02b87ebc1f95be2467147c996c08290c725c15537eb456c14a7be631943e78af',
     targets: [
       {
         element: 'path',
@@ -2291,7 +2291,7 @@ export const outlineStrokeContract = {
   '1-2395.svg': {
     classification: 'adjustable',
     file: '1-2395.svg',
-    sha256: '239d508183dcf0cc20117d6b1153d675571169277b98ea0e9b91e5842c8c720b',
+    sha256: '94252ae9422042964ca5be63ea8ce2d16f8e9b9a0ca16ed4b6f5c1f21f6c0803',
     targets: [
       {
         element: 'path',
@@ -2793,7 +2793,7 @@ export const outlineStrokeContract = {
   '1-2463.svg': {
     classification: 'adjustable',
     file: '1-2463.svg',
-    sha256: '0509f3d5ff70de139eb1e0ddf28b9a411c0d7431ad71b7709f7a3753c43d2ddd',
+    sha256: 'de853626236fc4b41c2aeac71096ff67d9bb0dae089c379dcbd477470a574562',
     targets: [
       {
         element: 'path',
@@ -2988,7 +2988,7 @@ export const outlineStrokeContract = {
   '1-2489.svg': {
     classification: 'adjustable',
     file: '1-2489.svg',
-    sha256: '826584272245ef425f2acad5d47cd209cc71a7fde1168d856cb282210916603b',
+    sha256: '6b34431cc5179e17335225969cd182f7bc681d504aef2a466fa1019a13ef40fd',
     targets: [
       {
         element: 'path',
@@ -3724,10 +3724,10 @@ export const outlineStrokeContract = {
       },
     ],
   },
-  '159048-1939.svg': {
+  '159022-1994.svg': {
     classification: 'adjustable',
-    file: '159048-1939.svg',
-    sha256: '1c4bf5e8aacc82e43d257b427be454624cc94623d2b9ae1a99ed676f0c85c82d',
+    file: '159022-1994.svg',
+    sha256: '99eae2ebfd24e3838768cae10f2d5666b11e484a2a3516181dbcc0b84cff6d00',
     targets: [
       {
         element: 'path',
@@ -4621,7 +4621,7 @@ export const outlineStrokeContract = {
   '37690-1987.svg': {
     classification: 'adjustable',
     file: '37690-1987.svg',
-    sha256: '7c43931171f4282d049417ff33e92bf25d5c6e16e2026eaeb91d13ae2e0af333',
+    sha256: '93472d5620d706e991e7580967478a3a4de7ae96ccf5501a13b34dbd746647f8',
     targets: [
       {
         element: 'path',
@@ -4643,30 +4643,6 @@ export const outlineStrokeContract = {
         element: 'path',
         expectedMatches: 1,
         locator: [2],
-        role: 'adjustable-primary',
-        sourceDefault: '1.5',
-        surface: 'attribute',
-      },
-      {
-        element: 'path',
-        expectedMatches: 1,
-        locator: [3],
-        role: 'adjustable-primary',
-        sourceDefault: '1.5',
-        surface: 'attribute',
-      },
-      {
-        element: 'path',
-        expectedMatches: 1,
-        locator: [4],
-        role: 'adjustable-primary',
-        sourceDefault: '1.5',
-        surface: 'attribute',
-      },
-      {
-        element: 'path',
-        expectedMatches: 1,
-        locator: [5],
         role: 'adjustable-primary',
         sourceDefault: '1.5',
         surface: 'attribute',
@@ -5755,7 +5731,7 @@ export const outlineStrokeContract = {
   '46767-87743.svg': {
     classification: 'adjustable',
     file: '46767-87743.svg',
-    sha256: '966c97a009d0fb0dc92bc891143b3effa1e66911dc8dae74f3757667385766ae',
+    sha256: 'c3e8451d1e31b6c7abe43e89393aa87fb5afb5b3d76cfffa43cde87b2e370abe',
     targets: [
       {
         element: 'path',
@@ -6206,7 +6182,7 @@ export const outlineStrokeContract = {
   '48020-208994.svg': {
     classification: 'adjustable',
     file: '48020-208994.svg',
-    sha256: '4fe396fe6541601346095e02e6ac836aca7b7caff22bf060f0d90527e8679318',
+    sha256: 'fec1b7506e16db854d8eabfad113004e33942281c50e91e6baaace7ef0585466',
     targets: [
       {
         element: 'path',
@@ -6221,7 +6197,7 @@ export const outlineStrokeContract = {
   '48020-208997.svg': {
     classification: 'adjustable',
     file: '48020-208997.svg',
-    sha256: '870062198eb91cb921bcc7c6e16fafb84e66027acabfbe571ea82864be62d1f0',
+    sha256: 'c758d5c95bbc4548c062df73d836700639f71177dfd525b3d13a17e49dbdf2dc',
     targets: [
       {
         element: 'path',

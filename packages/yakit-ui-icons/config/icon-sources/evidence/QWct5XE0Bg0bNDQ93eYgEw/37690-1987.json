@@ -1,0 +1,130 @@
+{
+  "captured": {
+    "source": {
+      "format": "local-fig/fig-kiwi",
+      "fileName": "Yakit Design System V1.0.1.fig",
+      "canvasSha256": "827064137f1f97d0cdf10d18a188262aaedd7d15442639ca96299c9216ec12a4",
+      "nodeId": "37690:1987",
+      "groupNodeId": "46824:1930",
+      "note": "Prepared offline from the user-provided local .fig; this is not a Figma API export."
+    },
+    "reuse": {
+      "sourceSvgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/37690-1987.svg",
+      "sourceSvgSha256": "6416b1e2c2cb1fd2a1bf27a9b550720796da87b38150206559f6ba95bfc2d234",
+      "reason": "The existing repository raw SVG preserves the real 2px stroked vector geometry, already verified against the latest local FIG; only newly added ELLIPSE layers are appended as filled circles."
+    },
+    "newEllipseLayers": [
+      {
+        "id": "159027:29792",
+        "name": "Ellipse 181",
+        "type": "ELLIPSE",
+        "size": {
+          "x": 2,
+          "y": 2
+        },
+        "transform": {
+          "m00": 1,
+          "m01": 0,
+          "m02": 2,
+          "m10": 0,
+          "m11": 1,
+          "m12": 17
+        },
+        "visible": true,
+        "opacity": 1,
+        "fill": "#353639",
+        "fillOpacity": 1,
+        "blendMode": "NORMAL",
+        "variableId": "VariableID:34701:3820",
+        "strokeWeightMetadata": 1,
+        "strokePaintCount": 0,
+        "cx": 3,
+        "cy": 18
+      },
+      {
+        "id": "159027:29794",
+        "name": "Ellipse 182",
+        "type": "ELLIPSE",
+        "size": {
+          "x": 2,
+          "y": 2
+        },
+        "transform": {
+          "m00": 1,
+          "m01": 0,
+          "m02": 2,
+          "m10": 0,
+          "m11": 1,
+          "m12": 11
+        },
+        "visible": true,
+        "opacity": 1,
+        "fill": "#353639",
+        "fillOpacity": 1,
+        "blendMode": "NORMAL",
+        "variableId": "VariableID:34701:3820",
+        "strokeWeightMetadata": 1,
+        "strokePaintCount": 0,
+        "cx": 3,
+        "cy": 12
+      },
+      {
+        "id": "159027:29795",
+        "name": "Ellipse 183",
+        "type": "ELLIPSE",
+        "size": {
+          "x": 2,
+          "y": 2
+        },
+        "transform": {
+          "m00": 1,
+          "m01": 0,
+          "m02": 2,
+          "m10": 0,
+          "m11": 1,
+          "m12": 5
+        },
+        "visible": true,
+        "opacity": 1,
+        "fill": "#353639",
+        "fillOpacity": 1,
+        "blendMode": "NORMAL",
+        "variableId": "VariableID:34701:3820",
+        "strokeWeightMetadata": 1,
+        "strokePaintCount": 0,
+        "cx": 3,
+        "cy": 6
+      }
+    ],
+    "hiddenLayers": [
+      {
+        "id": "37690:1960",
+        "name": "Vector",
+        "type": "VECTOR",
+        "visible": false,
+        "sourceSvgPathIndex": 3,
+        "reason": "Latest local FIG marks the legacy stroked dot node hidden; corresponding fourth/fifth/sixth source path removed."
+      },
+      {
+        "id": "37690:1961",
+        "name": "Vector",
+        "type": "VECTOR",
+        "visible": false,
+        "sourceSvgPathIndex": 4,
+        "reason": "Latest local FIG marks the legacy stroked dot node hidden; corresponding fourth/fifth/sixth source path removed."
+      },
+      {
+        "id": "37690:1962",
+        "name": "Vector",
+        "type": "VECTOR",
+        "visible": false,
+        "sourceSvgPathIndex": 5,
+        "reason": "Latest local FIG marks the legacy stroked dot node hidden; corresponding fourth/fifth/sixth source path removed."
+      }
+    ],
+    "layerOrder": {
+      "directChildren": "Existing visible stroked vector layer first, followed by the listed new ELLIPSE layers in latest FIG parentIndex order.",
+      "svgRootChildren": "Existing path content first; new circles occupy locators [3], [4], [5]."
+    }
+  }
+}
