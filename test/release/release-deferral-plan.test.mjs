@@ -1,64 +1,22 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { checkReleaseDeferral, verifyDeferralPlan } from '../../scripts/release/check-release-deferral.mjs'
+import { versionPackages } from '../../scripts/release/changeset-release-scope.mjs'
+import { checkReleaseDeferral } from '../../scripts/release/check-release-deferral.mjs'
 
-const require = createRequire(import.meta.url)
 const UI = '@yakit-libs/yakit-ui'
 const ICONS = '@yakit-libs/yakit-ui-icons'
 const TARGET_VERSION = '0.3.1'
 const ui = {
   name: UI,
   version: '0.2.3',
-  dependencies: { [ICONS]: 'workspace:^' },
+  dependencies: { [ICONS]: 'workspace:*' },
 }
 const icons = { name: ICONS, version: '0.3.0' }
-
-function state() {
-  return {
-    policy: {
-      schemaId: 'yakit-ui-release-deferral/v2',
-      releases: [{ name: ICONS, version: TARGET_VERSION }],
-      deferred: [
-        {
-          package: UI,
-          version: '0.2.3',
-          distTag: 'latest',
-          integrity: 'sha512-Zml4dHVyZQ==',
-          sha256: 'a'.repeat(64),
-          baseRevision: 'a'.repeat(40),
-          reason: 'UI migration is deferred.',
-          followUpPath: 'docs/pending-releases/README.md',
-        },
-      ],
-    },
-    config: {
-      changelog: false,
-      commit: false,
-      access: 'public',
-      baseBranch: 'main',
-      ignore: [UI],
-      privatePackages: { version: false, tag: false },
-    },
-    packages: { [UI]: structuredClone(ui), [ICONS]: structuredClone(icons) },
-    versionPlan: {
-      releases: [
-        {
-          name: ICONS,
-          type: 'patch',
-          oldVersion: icons.version,
-          newVersion: TARGET_VERSION,
-        },
-        { name: UI, type: 'none', oldVersion: '0.2.3', newVersion: '0.2.3' },
-      ],
-    },
-  }
-}
 
 function commitFixture(directory) {
   const git = (...args) => execFileSync('git', args, { cwd: directory, stdio: 'pipe' })
@@ -79,13 +37,18 @@ function commitFixture(directory) {
 async function fixture(t) {
   const directory = await mkdtemp(path.join(tmpdir(), 'yakit-deferral-test-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
-  const input = state()
   const files = {
     'package.json': { name: 'release-fixture', private: true },
-    'packages/yakit-ui/package.json': input.packages[UI],
-    'packages/yakit-ui-icons/package.json': input.packages[ICONS],
-    '.changeset/config.json': input.config,
-    'scripts/release/release-deferral-policy.json': input.policy,
+    'packages/yakit-ui/package.json': ui,
+    'packages/yakit-ui-icons/package.json': icons,
+    '.changeset/config.json': {
+      changelog: false,
+      commit: false,
+      access: 'public',
+      baseBranch: 'main',
+      ignore: [],
+      privatePackages: { version: false, tag: false },
+    },
     'pnpm-lock.yaml': "lockfileVersion: '9.0'\n",
     'turbo.json': { tasks: {} },
     'storybook/.storybook/preview.tsx': 'export default {};\n',
@@ -94,7 +57,6 @@ async function fixture(t) {
     'packages/yakit-ui-icons/tsconfig.json': { compilerOptions: {} },
     'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
     '.changeset/new-icons.md': `---\n"${ICONS}": patch\n---\n\nNew icons.\n`,
-    'docs/pending-releases/README.md': 'UI remains pending.\n',
   }
   for (const [file, value] of Object.entries(files)) {
     const target = path.join(directory, file)
@@ -126,109 +88,75 @@ test('actual Changesets preserves workspace UI through versioning and the subseq
   assert.equal((await checkReleaseDeferral({ directory })).phase, 'version')
   const uiPath = path.join(directory, 'packages/yakit-ui/package.json')
   const before = await readFile(uiPath, 'utf8')
-  execFileSync(process.execPath, [require.resolve('@changesets/cli/bin.js'), 'version'], {
-    cwd: directory,
-    stdio: 'pipe',
-  })
+  await versionPackages(directory)
   assert.equal(await readFile(uiPath, 'utf8'), before)
   commitFixture(directory)
-  assert.equal((await checkReleaseDeferral({ directory })).phase, 'versioned')
+  assert.equal((await checkReleaseDeferral({ directory })).phase, 'no-deferral')
   const publishPlan = {
     version: 1,
     plan: [[{ kind: 'publish', name: ICONS, version: TARGET_VERSION }]],
   }
   assert.equal((await checkReleaseDeferral({ directory, publishPlan })).phase, 'publish')
   publishPlan.plan[0].push({ kind: 'publish', name: UI, version: '0.2.3' })
-  await assert.rejects(checkReleaseDeferral({ directory, publishPlan }), /release context/)
+  await assert.rejects(checkReleaseDeferral({ directory, publishPlan }), /Publish plan differs/)
 })
 
-test('removing ignore cannot silently restore the dependency-driven UI release', async (t) => {
+test('a leftover deferral file cannot freeze the UI version or require it to be ignored', async (t) => {
   const directory = await fixture(t)
-  await writeFile(path.join(directory, '.changeset/config.json'), JSON.stringify({ ...state().config, ignore: [] }))
-  await assert.rejects(checkReleaseDeferral({ directory }), /must remain in Changesets ignore/)
-})
-
-test('the old package baseline cannot silently generate a different patch release', async (t) => {
-  const directory = await fixture(t)
-  await writeFile(
-    path.join(directory, 'packages/yakit-ui-icons/package.json'),
-    JSON.stringify({ ...icons, version: '0.2.9' }),
-  )
-  await assert.rejects(checkReleaseDeferral({ directory }), /release context/)
-})
-
-test('a remaining minor Changeset cannot advance the selected target to 0.4.0', async (t) => {
-  const directory = await fixture(t)
-  await writeFile(
-    path.join(directory, '.changeset/react-support.md'),
-    `---\n"${ICONS}": minor\n---\n\nReact support.\n`,
-  )
-  await assert.rejects(checkReleaseDeferral({ directory }), /release context/)
-})
-
-for (const [name, mutate, expected] of [
-  [
-    'UI version bump',
-    (input) => {
-      input.packages[UI].version = '0.2.4'
-    },
-    /must remain at/,
-  ],
-  [
-    'ignored icon package',
-    (input) => {
-      input.config.ignore.push(ICONS)
-    },
-    /must not be ignored/,
-  ],
-  [
-    'UI in version plan',
-    (input) => {
-      input.versionPlan.releases[1].type = 'patch'
-    },
-    /release context/,
-  ],
-  [
-    'unexpected icon version',
-    (input) => {
-      input.versionPlan.releases[0].newVersion = '0.4.0'
-    },
-    /release context/,
-  ],
-  [
-    'missing Changeset before versioning',
-    (input) => {
-      input.versionPlan.releases = []
-    },
-    /release context/,
-  ],
-]) {
-  test(`deferral plan rejects ${name}`, () => {
-    const input = state()
-    mutate(input)
-    assert.throws(() => verifyDeferralPlan(input), expected)
-  })
-}
-
-test('publish plan must match the actual manifest version and contain only one release', () => {
-  const input = state()
-  input.publishPlan = {
-    version: 1,
-    plan: [[{ kind: 'publish', name: ICONS, version: TARGET_VERSION }]],
-  }
-  assert.throws(() => verifyDeferralPlan(input), /manifest differs/)
-  input.packages[ICONS].version = TARGET_VERSION
-  assert.equal(verifyDeferralPlan(input).phase, 'publish')
-  input.publishPlan.plan[0].push(input.publishPlan.plan[0][0])
-  assert.throws(() => verifyDeferralPlan(input), /release context/)
-})
-
-test('removing the completed deferral policy restores the normal release workflow', async (t) => {
-  const directory = await fixture(t)
-  await rm(path.join(directory, 'scripts/release/release-deferral-policy.json'))
+  await mkdir(path.join(directory, 'scripts/release'), { recursive: true })
+  await writeFile(path.join(directory, 'scripts/release/release-deferral-policy.json'), 'obsolete file')
+  await rm(path.join(directory, '.changeset/new-icons.md'))
+  await writeFile(path.join(directory, '.changeset/ui.md'), `---\n"${UI}": minor\n---\n\nUI update.\n`)
   assert.deepEqual(await checkReleaseDeferral({ directory }), {
-    phase: 'no-deferral',
+    phase: 'version',
+    releases: [{ name: UI, version: '0.3.0' }],
   })
+})
+
+test('icons minor alone, a later UI release, and joint changesets preserve the workspace link', async (t) => {
+  const directory = await fixture(t)
+  const file = (relative) => path.join(directory, relative)
+  const add = (id, name, type) =>
+    writeFile(file(`.changeset/${id}.md`), `---\n"${name}": ${type}\n---\n\nTest release.\n`)
+  const manifest = async (name) => JSON.parse(await readFile(file(`packages/${name}/package.json`), 'utf8'))
+  const uiBefore = await readFile(file('packages/yakit-ui/package.json'), 'utf8')
+  for (const [iconsBump, uiBump, expected] of [
+    ['minor', null, [{ name: ICONS, version: '0.4.0' }]],
+    [null, 'patch', [{ name: UI, version: '0.2.4' }]],
+    [
+      'major',
+      'minor',
+      [
+        { name: UI, version: '0.3.0' },
+        { name: ICONS, version: '1.0.0' },
+      ],
+    ],
+  ]) {
+    if (iconsBump) await add('new-icons', ICONS, iconsBump)
+    if (uiBump) await add('new-ui', UI, uiBump)
+    assert.deepEqual((await checkReleaseDeferral({ directory })).releases, expected)
+    await versionPackages(directory)
+    const plan = { version: 1, plan: [expected.map((r) => ({ kind: 'publish', ...r }))] }
+    await checkReleaseDeferral({ directory, publishPlan: plan })
+    await assert.rejects(
+      checkReleaseDeferral({ directory, publishPlan: { version: 1, plan: [[]] } }),
+      /Publish plan differs/,
+    )
+    assert.equal((await manifest('yakit-ui')).dependencies[ICONS], 'workspace:*')
+    if (!uiBump) assert.equal(await readFile(file('packages/yakit-ui/package.json'), 'utf8'), uiBefore)
+    if (uiBump) {
+      const cwd = file('packages/yakit-ui')
+      execFileSync('pnpm', ['install', '--offline', '--ignore-scripts', '--no-frozen-lockfile'], {
+        cwd: directory,
+        stdio: 'pipe',
+      })
+      execFileSync('pnpm', ['pack', '--pack-destination', directory], { cwd, stdio: 'pipe' })
+      const tarball = file(`yakit-libs-yakit-ui-${(await manifest('yakit-ui')).version}.tgz`)
+      const packed = JSON.parse(execFileSync('tar', ['-xOzf', tarball, 'package/package.json'], { encoding: 'utf8' }))
+      assert.equal(packed.dependencies[ICONS], (await manifest('yakit-ui-icons')).version)
+    }
+    commitFixture(directory)
+  }
 })
 
 for (const [file, content] of [

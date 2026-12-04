@@ -1,5 +1,5 @@
-import type { TreeDataNode, TreeProps as AntTreeProps } from 'antd'
-import type { Key, ReactNode } from 'react'
+import type { DataNode as TreeDataNode, TreeProps as BaseTreeProps } from '@rc-component/tree'
+import type { Component, CSSProperties, Key, ReactNode } from 'react'
 
 /** 内部皮肤。由三种树自己写入，不从包入口导出。 */
 export type TreeVariant = 'default' | 'website' | 'file'
@@ -19,8 +19,70 @@ export interface TreeEditingSelection {
   end: number
 }
 
+interface TreeIconNode {
+  eventKey: string
+  prefixCls: string
+  className: string
+  expanded: boolean
+  selected: boolean
+  checked: boolean
+  halfChecked: boolean
+  children: ReactNode
+  title: ReactNode
+  pos: string
+  dragOver: boolean
+  dragOverGapTop: boolean
+  dragOverGapBottom: boolean
+  isLeaf: boolean
+  selectable: boolean
+  disabled: boolean
+  disableCheckbox: boolean
+}
+
+type TreeIcon = ReactNode | ((node: TreeIconNode) => ReactNode)
+
+interface TreeSwitcherNode {
+  className?: string
+  checkable?: boolean
+  disabled?: boolean
+  disableCheckbox?: boolean
+  title?: ReactNode | ((node: TreeDataNode) => ReactNode)
+  key?: Key
+  eventKey?: Key
+  isLeaf?: boolean
+  checked?: boolean
+  expanded?: boolean
+  loading?: boolean
+  selected?: boolean
+  selectable?: boolean
+  icon?: TreeIcon
+  children?: ReactNode
+  // 展开图标的回调也会收到调用方自定义的节点字段。
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  [customProp: string]: any
+}
+
+type TreeSwitcherIcon = ReactNode | ((node: TreeSwitcherNode) => ReactNode)
+type TreeParts<T> = Partial<Record<'root' | 'item' | 'itemIcon' | 'itemTitle' | 'itemSwitcher', T>>
+type TreePartsConfig<T> = TreeParts<T> | ((info: { props: YakitTreeProps }) => TreeParts<T> | undefined)
+
 /** 默认树和网站树的 props。文件树专有字段在 `DirectoryTreeProps`。 */
-export type YakitTreeProps = AntTreeProps
+export interface YakitTreeProps
+  extends Omit<
+    BaseTreeProps<TreeDataNode>,
+    'prefixCls' | 'direction' | 'showLine' | 'icon' | 'switcherIcon' | 'styles' | 'classNames'
+  > {
+  prefixCls?: string
+  checkable?: boolean
+  blockNode?: boolean
+  showLine?: boolean | { showLeafIcon: TreeSwitcherIcon }
+  icon?: TreeIcon
+  switcherIcon?: TreeSwitcherIcon
+  switcherLoadingIcon?: ReactNode
+  filterAntTreeNode?: (node: Component<TreeSwitcherNode>) => boolean
+  classNames?: TreePartsConfig<string>
+  styles?: TreePartsConfig<CSSProperties>
+}
 
 /** 网站节点种类。History 的 `ResourceType` 用同一组值。 */
 export type WebsiteResourceType = 'dir' | 'file' | 'query' | 'path'

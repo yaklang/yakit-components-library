@@ -1,11 +1,80 @@
-import type { DefaultOptionType, RefSelectProps, SelectProps as AntSelectProps } from 'antd/es/select'
+import type {
+  BaseSelectRef,
+  DefaultOptionType,
+  SearchConfig,
+  SelectProps as BaseSelectProps,
+} from '@rc-component/select'
+import type { CSSProperties, ReactElement, ReactNode } from 'react'
 
 export type SelectSize = 'small' | 'medium' | 'large'
+export type SelectRef = BaseSelectRef
 
-export type SelectRef = RefSelectProps
+type SelectPart =
+  | 'root'
+  | 'prefix'
+  | 'suffix'
+  | 'input'
+  | 'placeholder'
+  | 'content'
+  | 'item'
+  | 'itemContent'
+  | 'itemRemove'
+  | 'clear'
+type SelectParts<T> = Partial<Record<SelectPart, T>> & {
+  popup?: Partial<Record<'root' | 'listItem' | 'list', T>>
+}
+
+// 样式和类名回调接收底层控件的 props，其中 size 仍支持旧值 middle。
+type SelectPartsConfig<T> = SelectParts<T> | ((info: { props: SelectControlProps }) => SelectParts<T> | undefined)
+
+interface SelectControlProps<
+  ValueType = BaseSelectProps['value'],
+  OptionType extends DefaultOptionType = DefaultOptionType,
+> extends Omit<
+    BaseSelectProps<ValueType, OptionType>,
+    | 'mode'
+    | 'styles'
+    | 'classNames'
+    | 'onPopupVisibleChange'
+    | 'popupRender'
+    | 'getInputElement'
+    | 'getRawInputElement'
+    | 'backfill'
+    | 'showSearch'
+    | 'suffixIcon'
+    | 'placement'
+  > {
+  rootClassName?: string
+  suffixIcon?: ReactNode
+  loadingIcon?: ReactNode
+  size?: SelectSize | 'middle'
+  mode?: 'multiple' | 'tags'
+  variant?: 'outlined' | 'borderless' | 'filled' | 'underlined'
+  placement?: 'bottomLeft' | 'bottomRight' | 'topLeft' | 'topRight'
+  status?: '' | 'warning' | 'error' | 'success' | 'validating'
+  showSearch?: boolean | (SearchConfig<OptionType> & { searchIcon?: ReactNode })
+  classNames?: SelectPartsConfig<string>
+  styles?: SelectPartsConfig<CSSProperties>
+  popupRender?: (menu: ReactElement) => ReactNode
+  onOpenChange?: (open: boolean) => void
+  /** @deprecated Use variant. */
+  bordered?: boolean
+  /** @deprecated Use suffixIcon. */
+  showArrow?: boolean
+  /** @deprecated Use classNames.popup.root. */
+  dropdownClassName?: string
+  /** @deprecated Use styles.popup.root. */
+  dropdownStyle?: CSSProperties
+  /** @deprecated Use popupRender. */
+  dropdownRender?: (menu: ReactElement) => ReactNode
+  /** @deprecated Use onOpenChange. */
+  onDropdownVisibleChange?: (open: boolean) => void
+  /** @deprecated Use popupMatchSelectWidth. */
+  dropdownMatchSelectWidth?: boolean | number
+}
 
 export interface SelectProps<ValueType = unknown, OptionType extends DefaultOptionType = DefaultOptionType>
-  extends Omit<AntSelectProps<ValueType, OptionType>, 'size'> {
+  extends SelectControlProps<ValueType, OptionType> {
   /**
    * 选择框尺寸。不传且没有 ConfigProvider 尺寸时为 `medium`。
    * @default medium

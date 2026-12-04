@@ -20,7 +20,7 @@ export function validateCutoverPolicy(policy) {
       item.ref.includes('*') ||
       !['migrated', 'frozen', 'retired'].includes(item.disposition) ||
       (item.disposition === 'migrated'
-        ? item.headBinding !== 'live-producer'
+        ? item.ref !== 'refs/heads/main' || item.headBinding !== 'live-producer'
         : !SHA1.test(item.expectedHeadSha ?? '')) ||
       !SHA1.test(item.cutoverRevision ?? '') ||
       item.approval?.approved !== true ||

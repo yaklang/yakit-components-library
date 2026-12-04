@@ -1,3 +1,4 @@
+import { useBaseProps, type DefaultOptionType } from '@rc-component/select'
 import {
   CheckOutlined,
   ChevronDownOutlined,
@@ -7,7 +8,6 @@ import {
 import { XCircleSolid } from '@yakit-libs/yakit-ui-icons/solid'
 import { ConfigProvider, Select as AntSelect } from 'antd'
 import type { ThemeConfig } from 'antd'
-import type { DefaultOptionType, SelectProps as AntSelectProps } from 'antd/es/select'
 import classNames from 'classnames'
 import {
   forwardRef,
@@ -31,7 +31,8 @@ import useIsomorphicLayoutEffect from '../../hooks/useIsomorphicLayoutEffect'
 import useYakitConfig from '../../hooks/useYakitConfig'
 import Button from '../Button'
 import Checkbox from '../Checkbox'
-import Tag from '../Tag'
+import { TagInternal } from '../Tag/Tag'
+import type { TagProps } from '../Tag/type'
 
 import './style/index.css'
 import { createSelectTheme, selectPopupVars } from './theme'
@@ -66,7 +67,7 @@ const mergePopupClass = (base: string, popup: unknown) => {
   return { root: base }
 }
 
-const mergePopupVars = (incoming: AntSelectProps['styles'], popupVars?: CSSProperties): AntSelectProps['styles'] => {
+const mergePopupVars = (incoming: SelectProps['styles'], popupVars?: CSSProperties): SelectProps['styles'] => {
   if (!popupVars) return incoming
   if (typeof incoming === 'function') {
     return (info) => {
@@ -90,10 +91,10 @@ const mergePopupVars = (incoming: AntSelectProps['styles'], popupVars?: CSSPrope
 }
 
 const mergeSemantic = (
-  incoming: AntSelectProps['classNames'],
+  incoming: SelectProps['classNames'],
   root: string,
   popupRoot: string,
-): AntSelectProps['classNames'] => {
+): SelectProps['classNames'] => {
   if (typeof incoming === 'function') {
     return (info) => {
       const resolved = incoming(info) ?? {}
@@ -111,8 +112,25 @@ const mergeSemantic = (
   }
 }
 
+// rc-select already resolved the semantic callbacks, including styles inherited from antd.
+const SelectTag = ({
+  fallbackContent,
+  ...props
+}: TagProps & {
+  fallbackContent: () => { className?: string; style?: CSSProperties }
+}) => {
+  const field = useBaseProps()
+  const contentProps = field
+    ? { className: field.classNames?.itemContent, style: field.styles?.itemContent }
+    : fallbackContent()
+  return <TagInternal {...props} contentProps={contentProps} />
+}
+
 const SelectInner = <ValueType, OptionType extends DefaultOptionType = DefaultOptionType>(
-  {
+  props: SelectProps<ValueType, OptionType>,
+  ref: ForwardedRef<SelectRef>,
+) => {
+  const {
     allowClear,
     checkbox = false,
     className,
@@ -140,9 +158,7 @@ const SelectInner = <ValueType, OptionType extends DefaultOptionType = DefaultOp
     value,
     variant = 'outlined',
     ...rest
-  }: SelectProps<ValueType, OptionType>,
-  ref: ForwardedRef<SelectRef>,
-) => {
+  } = props
   const config = useYakitConfig()
   const selectRef = useRef<SelectRef>(null)
   const disabled = disabledProp ?? config.componentDisabled
@@ -245,7 +261,17 @@ const SelectInner = <ValueType, OptionType extends DefaultOptionType = DefaultOp
         ? { ...allowClear, clearIcon: allowClear.clearIcon ?? clearIcon }
         : allowClear
 
-  const defaultTagRender: NonNullable<AntSelectProps<ValueType, OptionType>['tagRender']> = (tag) => (
+  // A consumer may resolve a separate copy of rc-select for antd.
+  const fallbackContent = () => {
+    const info = { props: { ...props, size: visualSize, disabled, variant } as SelectProps }
+    return {
+      className: (typeof semanticClassNames === 'function' ? semanticClassNames(info) : semanticClassNames)
+        ?.itemContent,
+      style: (typeof semanticStyles === 'function' ? semanticStyles(info) : semanticStyles)?.itemContent,
+    }
+  }
+
+  const defaultTagRender: NonNullable<SelectProps<ValueType, OptionType>['tagRender']> = (tag) => (
     <span
       className={`${prefixCls}-tag`}
       onMouseDown={(event) => {
@@ -256,7 +282,8 @@ const SelectInner = <ValueType, OptionType extends DefaultOptionType = DefaultOp
         }
       }}
     >
-      <Tag
+      <SelectTag
+        fallbackContent={fallbackContent}
         closable={tag.closable}
         closeIcon={removeIcon as unknown as ReactNode | ((props?: object) => ReactNode)}
         disabled={disabled || tag.disabled}
@@ -267,11 +294,11 @@ const SelectInner = <ValueType, OptionType extends DefaultOptionType = DefaultOp
         size={visualSize}
       >
         {tag.label as ReactNode}
-      </Tag>
+      </SelectTag>
     </span>
   )
 
-  const renderOption: AntSelectProps<ValueType, OptionType>['optionRender'] = showOptionRow
+  const renderOption: SelectProps<ValueType, OptionType>['optionRender'] = showOptionRow
     ? (option, info) => {
         if (optionRender) return optionRender(option, info)
         const selected = isOptionSelected(currentValue, option.value)

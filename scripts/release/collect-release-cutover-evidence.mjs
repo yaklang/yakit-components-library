@@ -153,6 +153,7 @@ async function enforcementIdentity({ repository, sha, token }) {
     sha,
     token,
   })
+  // Identify the workflow at the historical commit by its original step commands.
   const isV3 =
     identity.bytes.includes(Buffer.from('prepare-publication-attempt.mjs')) &&
     identity.bytes.includes(Buffer.from('publish-verification-artifact.mjs')) &&
@@ -818,11 +819,8 @@ export async function collectCutoverEvidence({ repository, runId, token }) {
 
   const refOptions = {
     token,
-    url: `${apiRoot}/git/matching-refs/heads/?per_page=100`,
-    itemsFromResponse: (value) =>
-      (Array.isArray(value) ? value : []).filter(
-        (item) => item?.ref === 'refs/heads/main' || item?.ref?.startsWith('refs/heads/pre/'),
-      ),
+    url: `${apiRoot}/git/matching-refs/heads/main?per_page=100`,
+    itemsFromResponse: (value) => (Array.isArray(value) ? value : []).filter((item) => item?.ref === 'refs/heads/main'),
   }
   const firstRefPages = await collectGithubPages(refOptions)
   const rawRefs = await collectGithubPages(refOptions)

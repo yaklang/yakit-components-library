@@ -1,167 +1,94 @@
-# Releasing Yakit UI packages
+# Yakit UI 和 Icons 发版手册
 
-The repository publishes `@yakit-libs/yakit-ui` and
-`@yakit-libs/yakit-ui-icons` as independently versioned packages with Changesets actions and npm Trusted
-Publishing. The release path never stores an npm token in GitHub or repository
-files. A package's one-time bootstrap uses an authorized organization member's
-existing local npm login and an interactive 2FA challenge; no credential or OTP
-is copied into this repository, GitHub, logs, or chat.
+组件包 `@yakit-libs/yakit-ui` 和图标包 `@yakit-libs/yakit-ui-icons` 独立管理版本。开发者用 changeset 说明哪个包要升版、升什么级别以及改了什么；维护者在发布 PR 中审核版本和更新日志。
 
-## One-time repository and npm setup
+## 日常发版
 
-The repository and published packages use the MIT License, matching the existing YakitLibs package ecosystem. The root and package copies are checked for exact equality by the release policy tests.
+1. **写发布说明。** 在功能分支运行 `pnpm changeset`，选择受影响的包。两个包同时有改动时，可以分别选择升级级别。用 `pnpm changeset:status` 预览结果。
+2. **合并功能 PR。** 普通 PR 合入后，CI 检查最新 `main` 上所有待处理的 changeset。即使这次只改 README，只要还有包要升版，就创建或更新对应的发布 PR。普通合并、Squash 和 Rebase 都按这条规则处理。若有失败版本，CI 按下文的恢复规则分配 changeset。
+3. **审核并合并发布 PR。** 核对每个包的版本、CHANGELOG、相关 PR 和已消耗的 changeset。CI 把包名和版本写入 `.changeset/release-plan.json`。发布时从合并提交读取清单，并核对同一包前一正式版本的远端 tag。
+4. **测试、打包、验包。** CI 运行目标包已有的检查，在干净项目安装待发布的 npm 安装包，并构建和验证离线 Storybook。整批验证通过后才发 npm。只发 UI 时，CI 读取一次 npm 上 Icons 的 `latest`，在构建、测试、打包和 Storybook 中使用同一份已校验的安装包。UI 的 npm 依赖写入这次选定的具体版本。
+5. **发布并创建 Release。** 双包同发时先发 Icons，成功后再发 UI。Icons 失败会阻止 UI 发包；如果 Icons 成功、UI 失败，Icons 可以先获得自己的 tag、Release 和附件。每个 Release 的正文只列与该包相关的 PR。
 
-npm package names cannot be renamed in place. The former unscoped
-`yakit-ui@0.1.0` therefore remains a separate registry identity; current releases
-use new packages under the `@yakit-libs` organization scope. npm requires each
-scoped package to exist before Trusted Publishing can be configured. Bootstrap
-each scoped package from the verification artifact produced for its release;
-never rebuild or repack a tarball locally.
+`npm publish` 返回退出码 0 即进入 GitHub 收尾流程。发布前已经验证过安装包；发布后如需确认用户能安装新版，由维护者手动验证。只有发布结果不确定时，CI 才向 npm 核对该版本和安装包的完整性。
 
-Bootstrap sequence for the first Version Packages pull request:
+同一批发布按包取最高升级级别，从该包进入本批前的版本算起。例如 UI 从 `0.2.9` 计划升到 `0.3.0`，发布前再加入 `patch` 或 `minor` 仍是 `0.3.0`，加入 `major` 才变为 `1.0.0`。已经发到 npm 的包，其新增说明进入下一批。
 
-1. Run `npm view <package-name> name version --json` against `https://registry.npmjs.org` for every package that has not been bootstrapped. For a new scoped package it must return `E404`; if it resolves, stop and resolve package ownership or choose an approved name before merging anything. Verify `npm whoami` is an accepted `@yakit-libs` organization member before publication.
-2. Protect the `main` branch and require the `CI` workflow.
-3. Leave the repository variable `NPM_TRUSTED_PUBLISHING_ENABLED` unset. This lets the workflow build and verify the first version while its OIDC publish job is skipped.
-4. Review the Version Packages diff. Each package advances only when named by a Changeset. A shared-source change may name both packages with different bump types; neither package is bumped solely to match the other's version.
-5. The bot-created PR's `pull_request` checks initially require maintainer approval because it was opened with `GITHUB_TOKEN`. A maintainer with write access must click **Approve workflows to run**, then merge only after `CI / quality` passes. This keeps untrusted PR code out of a privileged trigger without adding a PAT or GitHub App credential.
-6. The resulting release run creates a `yakit-ui-verification-<run-id>` artifact containing exactly the non-empty `releaseSet` and a schema-v3 `verification-manifest.json`. Every entry has its own name, version, dist-tag, tarball hash/integrity, gates, publish state, metadata state, and recovery state.
-7. Download and inspect that artifact. Recompute every included tarball SHA-256 and compare it with `verification-manifest.json`; do not rebuild or repack any artifact.
-8. From a local terminal, verify the intended npm identity with `npm whoami`, then publish the downloaded tarballs (scoped package tarball filenames are emitted by the verified artifact and must not be guessed or rebuilt):
+没有待处理的 changeset 时，CI 会比较失败批次的代码和最新 `main`。还有影响该批次的修复，就创建或更新恢复 PR；没有相关差异就结束。修复若已撤销，也不会触发恢复。恢复 PR 只发 UI 时，单独修改 Icons 源码且没有 changeset，不会触发刷新或让这张 PR 过期。恢复批次也要发 Icons 时，Icons 源码改动会触发刷新。
 
-   ```bash
-   npm publish ./yakit-libs-yakit-ui-<version>.tgz --access public --tag latest --ignore-scripts
-   npm publish ./yakit-libs-yakit-ui-icons-<version>.tgz --access public --tag latest --ignore-scripts
-   ```
+发布 PR 合并后，如果计划已经过期，CI 会跳过构建和发包，按最新 `main` 创建替代 PR。打开本次运行的 **manage-pr** 摘要查看 PR 链接，核对补进的说明和版本后合并即可。
 
-   Do not put an OTP on the command line. Current npm clients prompt interactively after the registry requests 2FA, so the OTP is not stored in shell history or shared with an automation agent.
+需要手动建 PR 时，打开 **Actions → Publish Yakit UI packages → Run workflow**，选择 `main` 和 **创建或更新发布 PR**。原运行 ID 留空会处理当前待发布的内容；也可以填写过期或失败批次的运行 ID，只处理该批。这个操作只准备 PR，无需验证产物 ID。
 
-9. Verify each released registry identity with `npm view <package>@<version> version dist.tarball dist.integrity --json`. A single-package release is tested with an exact, frozen registry counterpart baseline; the other package is not published.
-10. In each npm package's settings, configure a GitHub Actions Trusted Publisher for:
-    - organization or user: `yaklang`
-    - repository: `yakit-components-library`
-    - workflow: `publish.yml`
-    - environment: `npm-release`
-    - allowed action: `npm publish`
+## 下载离线 Storybook
 
-    The equivalent audited CLI command requires npm 11.15 or newer:
+打开对应版本的 GitHub Release，在 **Assets** 下载 `storybook-ui-<UI版本>-icons-<图标版本>.zip`。**双包同批发布时，UI 和 Icons 两个 Release 各自都附上同一份 ZIP，从任意一边都能直接下载。** 单包发布时，从该包的 Release 下载。
 
-    ```bash
-    for package in @yakit-libs/yakit-ui @yakit-libs/yakit-ui-icons; do
-      npx --yes npm@11.19.0 trust github "$package" \
-        --file publish.yml \
-        --repository yaklang/yakit-components-library \
-        --environment npm-release \
-        --allow-publish
-    done
-    ```
+ZIP 使用验证清单中记录的 UI 和 Icons 安装包生成。验证产物同时保存 ZIP 和它的 SHA-256 校验值。恢复时若复用原产物，就使用原 ZIP；若修复后重新构建了文档，CI 会把同批已成功发布的另一个 Release 也更新为最终 ZIP。
 
-11. Create the GitHub Environment `npm-release` and restrict deployments to `main` and `pre/*`. Before enabling automatic publishing, enforce pull requests and the `CI / quality` check for those branches, and add an Environment required reviewer. At the initial bootstrap on 2026-08-24, the private-repository plan rejected branch protection, rulesets, and required reviewers. Branch scoping alone does not enforce review, so `NPM_TRUSTED_PUBLISHING_ENABLED` must remain `false` until those platform gates are available. Until then, publish the exact verified artifact locally with interactive 2FA.
-12. If a verified package or GitHub metadata is still missing after bootstrap, use the documented recovery with the original run ID and verification artifact ID. It selects only absent package versions and publishes their retained tarballs without rebuilding; already-published matching versions are never republished.
-13. Do not add `NPM_TOKEN`, `NODE_AUTH_TOKEN`, an `.npmrc` credential, or a classic automation token to the repository or GitHub.
+解压后进入解压目录，运行 `node serve.mjs --open`。日常开发可在仓库根目录运行 `pnpm storybook`，需要构建静态预览时运行 `pnpm storybook:build`。
 
-Official references: [npm trust prerequisites](https://docs.npmjs.com/cli/v11/commands/npm-trust/), [Trusted Publishing](https://docs.npmjs.com/trusted-publishers/), and [scoped public package publishing](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages/).
+## 失败后从哪里继续
 
-## Local repository dry-run
+打开 **Actions → Publish Yakit UI packages → 失败的运行 → Summary**，查看包版本、失败阶段、原运行 ID 和尝试次数。原运行地址中 `/actions/runs/` 后的数字就是 `source_run_id`。如果已经生成验证产物，摘要还会列出 `verification_artifact_id` 和下载链接。验证产物保留 30 天。
 
-Use Node 24 and pnpm 10.34.5, then run:
+| 遇到的情况 | 维护者怎么做 | CI 从哪里继续 |
+| --- | --- | --- |
+| 网络临时出错，代码没有变化 | 在原运行点 **Re-run jobs → Re-run failed jobs**。 | 沿用原提交和已有产物。若无法确定 npm 有没有收到请求，先核对包名、版本和完整性；结果仍未知时，停止并提示人工核实。 |
+| 发布工具有问题，但已验证的安装包仍可用 | 合并工具修复后，点 **Run workflow**，选 `main` 和 **重试发布**，填写原运行 ID。如果 CI 无法唯一确定产物，再填验证产物 ID。 | 用最新工具下载并校验原产物，继续处理原版本。 |
+| 构建、测试工具或包内容需要修复 | 合并修复 PR，再审核并合并 CI 创建的恢复 PR。只修工具可以不写 changeset。 | 按本批最高升级级别确定目标版本。包的修复说明并入同一段 CHANGELOG，已用的 changeset 被删除；随后重新测试、打包和生成 ZIP。 |
+| 构建失败期间，另一个包合入了带 changeset 的功能 | 核对恢复 PR 里的包名、版本和更新说明。 | 若整批都还没发到 npm，新包可按自己的升级级别加入。已经发成功的包，其新增说明留给下一版。 |
+| npm 已成功，tag、Release 或附件未完成 | CI 会先自动重试。仍失败时，重跑失败的任务，或按原运行 ID 手动恢复。 | 补齐原版本的 tag、正文或附件。同一包的前一正式版本缺少 tag 会阻止下一版发包；已有 tag 时，缺少的旧版附件可以单独补齐。 |
 
-```bash
+旧版推送工作流的产物也可按原运行 ID 定位。恢复时要能核实来源和 npm 上的包；无法确认时由维护者核查。历史记录的核查方法见[发布范围与历史记录核查](./release-impact-and-cutover.md)。
+
+## 本地演练
+
+使用 Node.js 24 和 pnpm 10.34.5，在仓库根目录运行以下命令。演练会检查发布规则，构建安装包和静态 Storybook，在干净项目中试装，并检查打包内容。
+
+```sh
 pnpm install --frozen-lockfile
 pnpm release:dry-run
 ```
 
-The dry-run verifies the two-public-package boundary, independent release policy tests, launcher security tests, package builds, the core Storybook build, emitted package contracts, clean-consumer checks, and npm pack manifests. CI may build both surfaces as impact probes, but only Changesets' non-empty `releaseSet` becomes a formal pack/publish artifact. The clean-consumer gate creates isolated temporary tarballs, installs them with an empty npm user configuration, and deletes them after verification; the command leaves no tarball in the repository and cannot publish.
+单独检查图标时，先安装测试浏览器。`icons:check` 离线检查图标来源、生成结果、功能和类型；需要检查构建产物时再运行最后一条命令。
 
-图标检查使用 Playwright Chromium，不再要求历史 macOS、Chrome 版本或截图基线。安装测试浏览器后，运行统一检查；需要验证发布产物时再单独构建：
-
-```bash
+```sh
 pnpm --filter @yakit-libs/yakit-ui-icons exec playwright install chromium
 pnpm icons:check
 pnpm --filter @yakit-libs/yakit-ui-icons run build
 ```
 
-`icons:check` 默认离线检查当前全量图标，不访问 Figma、不写回来源或生成文件。它覆盖生成结果、当前来源与规则、功能测试和类型检查；完整发布检查仍使用上面的 `release:dry-run`。
+## 首次配置仓库和 npm
 
-The private root Storybook workspace builds the offline ZIP from both exact tarballs recorded in verification evidence. A single-package release uses the frozen registry counterpart and its tagged stories. The ZIP and its SHA-256 travel with the verification artifact. After registry smoke and GitHub metadata reconciliation, the workflow uploads the ZIP to the released package (UI for a joint release), and links it from the second release. A failed attachment job can be rerun on its own. Recovery uses the original verified ZIP and checks existing asset digests before adding missing links. For manual bootstrap, run the existing recovery workflow after publishing the verified tarballs to reconcile metadata and deliver the ZIP.
+日常发布沿用已经设置好的 npm 可信发布关系。新增包或重新配置发布权限时，由维护者完成以下操作。仓库与两个公开包均采用 MIT 许可证，发布测试会核对许可证文件。
 
-Open the extracted directory and run `node serve.mjs --open` with Node.js. For local authoring, run `pnpm storybook` or `pnpm storybook:build` from the repository root.
+1. **确认包名和账号。** 当前两个包属于 `@yakit-libs` 组织。旧的 `yakit-ui@0.1.0` 是独立包名。首次创建一个新包前，用 `npm whoami` 确认账号有组织发布权限，用 `npm view <包名> name version --json --registry=https://registry.npmjs.org` 核实名称。若已有同名包，先核实所有权。
+2. **配置 GitHub。** 保护 `main`，要求通过 PR 合并和 `CI / quality` 检查；创建 `npm-release` 环境，限制部署来源为 `main` 并设置审核人。机器人开的发布 PR 如出现 **Approve workflows to run**，维护者批准运行后再等待检查通过。保护条件尚未满足时，将仓库变量 `NPM_TRUSTED_PUBLISHING_ENABLED` 保持为 `false` 或不设置。此时 CI 可以完成构建和验包，会在发送 npm 包之前停止。
+3. **首次创建新的 npm 包。** 可信发布配置需要包名已存在。对于确认尚未注册的包，从原运行下载 `yakit-ui-verification-<运行ID>-<尝试次数>`，按 `verification-manifest.json` 核对文件名及 SHA-256。用已登录的授权账号发布这份经过 CI 验证的原始安装包；若两个包都是首次发布，先 Icons 后 UI。按 npm 提示交互完成双因素验证。
 
-## Stable flow
+   ```sh
+   # 将路径、包名和版本换成验证清单中这一项的实际值
+   npm publish "$VERIFIED_TARBALL" --access public --tag latest --ignore-scripts
+   npm view "$PACKAGE_NAME@$PACKAGE_VERSION" version dist.tarball dist.integrity --json
+   ```
 
-1. Add a Changeset on a feature branch with `pnpm changeset`.
-2. Merge through the required CI checks. The early `release:deferral-check` gate checks the intended package names, versions, Changesets ignore list and actual release plan. Developers do not maintain source, lockfile, toolchain or configuration hashes. Publish impact verification generates those fingerprints automatically for the release evidence.
-3. A push to `main` starts the publish workflow and runs `changesets/action/select-mode`. Ordinary quality CI runs on pull requests and `pre/**` pushes, so merging to `main` does not repeat that workflow. Publish verification remains a separate gate.
-4. When versioning is needed, the workflow opens or updates the Version Packages pull request.
-5. After that pull request lands, the workflow creates a Changesets pack artifact for `{ui}`, `{icons}`, or `{ui, icons}`. Schema v3 rejects an empty set, unknown/duplicate packages, unordered entries, missing hashes, or a release entry that does not exactly match `releaseSet`. When both packages release, their versions may differ.
-6. Before pack verification, the workflow downloads the immutable Changesets publish plan and compares isolated base/head package snapshots. Expected Version Packages version and generated CHANGELOG noise is normalized without ignoring other semantic changes. Each package uses its own latest reviewed release tag as the baseline; the initial icons migration fallback binds its exact version, commit, and source snapshot in `release-impact-baselines.json`. The observed package set, publish-plan set, impact probes, and packed `releaseSet` must match exactly.
-7. After branch protection, required `CI / quality`, and an `npm-release` required reviewer are enforced, set `NPM_TRUSTED_PUBLISHING_ENABLED=true`. The publish-only job can then enter the branch-restricted Environment, request npm OIDC, and publish the exact verified pack artifact after approval. The job cannot rebuild or write GitHub tags/releases. If any platform gate is unavailable, keep the variable `false` and use the local interactive-2FA procedure from the bootstrap sequence.
-8. Registry smoke verification and GitHub tag/release reconciliation run as independent children of publish.
+4. **建立可信发布关系。** 在每个包的 npm 设置中选择 GitHub Actions，仓库填 `yaklang/yakit-components-library`，工作流文件名填 `publish.yml`，环境填 `npm-release`，允许执行 `npm publish`。也可用有该包写权限、已启用双因素验证的账号运行等效命令。[npm 可信发布说明](https://docs.npmjs.com/trusted-publishers/) · [npm trust 命令](https://docs.npmjs.com/cli/v11/commands/npm-trust/)
 
-正常流程仍是先合并功能 PR，再合并 Version Packages PR，之后校验并发布待发布版本。工作流实际依据 Changesets 的模式和发布计划判断，不依赖 PR 标题；普通 PR 合并也会触发发布工作流的模式判断，是否进入发布阶段取决于当时的计划。
+   ```sh
+   for package in @yakit-libs/yakit-ui @yakit-libs/yakit-ui-icons; do
+     npx --yes npm@11.19.0 trust github "$package" \
+       --file publish.yml \
+       --repository yaklang/yakit-components-library \
+       --environment npm-release \
+       --allow-publish
+   done
+   ```
 
-## Prerelease flow
+5. **启用自动发布。** 确认分支保护、环境审核和 npm 可信发布关系生效后，把 `NPM_TRUSTED_PUBLISHING_ENABLED` 设为 `true`。如首次手动发布的版本还有 GitHub 收尾工作，按原运行 ID 恢复。工作流通过 OIDC 获取短期发布权限；仓库和 GitHub 中无需保存 npm 令牌，双因素验证码仅在本机交互输入。
 
-Prepare a dedicated branch such as `pre/beta`, enter Changesets prerelease mode with tag `beta`, and commit `.changeset/pre.json`. On that branch `.changeset/config.json` must use `pre/beta` as `baseBranch`. The preflight gate requires the branch, prerelease state, version suffix, and npm dist-tag to agree; `latest` is never used for a prerelease.
+## 单包发布与延期
 
-## Recovery and rollback
+本地开发时，UI 通过 `workspace:*` 使用工作区的 Icons。发布的 UI 安装包会写入确切的 Icons 版本：双包同发时取本批 Icons 的版本，只发 UI 时取构建开始时 npm 的 `latest` 对应版本。仅给 Icons 写 changeset 时，项目的 Changesets 补丁允许 Icons 独立升版。升级 Changesets 后应运行独立升版测试，核对这一行为。
 
-If publication or GitHub metadata only partially succeeds, first re-run only the failed jobs in the original workflow. If that run is unavailable, invoke `Publish Yakit UI packages` with `recovery=true`, the original source run ID, and exact verification artifact ID. Recovery is allowed for 14 days while evidence is retained for 30 days. A read-only job validates retained evidence, each `name@version`, dist-tag, and commit. Missing v3 entries are published in deterministic order (`yakit-ui`, then `yakit-ui-icons` when both exist); an existing matching version converges to `published`, while a hash/tag conflict or unknown registry response fails closed. Schema v1 is metadata-only. Schema v2 remains readable only for its original recovery evidence and cannot start a new publication.
-
-## Independent release and durable recovery contract
-
-- `.changeset/config.json` keeps both `fixed` and `linked` empty. A UI-only Changeset must not generate an icons version, tarball, publish attempt, tag, or recovery entry; the inverse is also true.
-- `impactProbeSet` contains isolated base/head shadow builds used to check shared-source impact. Every such artifact is marked `nonPublishable`; publish/runtime assertion/recovery must reject it. `compatibilityBaselineSet` freezes the exact registry counterpart (version, resolved URL, integrity, downloaded SHA-256, cache key) and never creates a release entry.
-- A UI-only `releaseSet` skips the icons size gate. An icons-only or combined release measures the exact verified icons `.tgz`, stores the report beside the tarball, and binds its SHA-256, schema, `PASS` status, and artifact SHA to only the icons release entry before the consumer gate is sealed. Publish and recovery revalidate that report binding.
-- Release state uses per-package `name@version` identities. File-backed coordination uses revision-aware atomic replacement and compare-and-swap. Transactional outbox records carry a stable idempotency key; the durable consumer inbox transitions through `PROCESSING` and records `SUCCEEDED`, `FAILED`, or `AMBIGUOUS`.
-- The immutable verification artifact contains `transactional-outbox.json`; the manifest binds its SHA-256 before any job receives npm OIDC authority. A read-only phase reconciles registry state, writes per-package `publishing`/`PROCESSING` lifecycle state, and uploads a uniquely named intent artifact. Only the protected OIDC job may download and validate that intent artifact ID and digest before invoking `npm publish` on the exact verified `.tgz`.
-- Publication and recovery upload append-only receipt artifacts with `if: always()`. Their lifecycle snapshot advances each package through reconciliation, publishing, published, or ambiguous recovery state; the verification manifest remains immutable evidence rather than pretending its initial placeholders are live state.
-- A request that was sent before a connection failure remains `AMBIGUOUS` forever and can never authorize replay. Only a producer-authenticated receipt that definitively records `NOT_ATTEMPTED` or `NOT_APPLIED` can be considered. Even then, an explicit retry decision must bind the exact prior intent/receipt IDs and hashes, the same verification artifact and tarball identity, prior/new attempt IDs, and a fresh registry-absence observation created after the configured propagation window. That observation binds its timestamp, registry URL, exact `name@version` and dist-tag, expected SHA-256/SRI, result, and its own evidence hash. Missing, stale, tampered, unknown, or mismatched evidence fails closed.
-- Stable, prerelease, and recovery runs share the global `yakit-ui-npm-release` concurrency group. The lock prevents overlapping workflow producers; retained v3 evidence plus registry/GitHub observations remain the recovery authority, and uncertainty stops the workflow for reconciliation.
-
-For a bad live version, fix forward with a patch. Deprecating a version or moving an npm dist-tag is an explicit operator action and is intentionally outside this workflow; rehearse the exact command against a non-production fixture before changing the registry.
-
-## Explicitly deferred shared-source impact
-
-A package may remain at its published version while another package releases
-shared-source changes only through a checked-in
-`scripts/release/release-deferral-policy.json`. The default impact rule remains
-an exact match between observed and declared releases. A deferral policy records
-the exact released and deferred versions, the deferred baseline commit, rationale
-and pending-release document. The current v2 policy contains no head input hashes;
-UI source, tests, Storybook and tooling may evolve while UI remains deferred.
-A changed deferred version, an unobserved release or a different release identity
-blocks the exception. Input hashes are computed automatically during impact
-verification and stored in the evidence, rather than copied into the policy.
-Retained v1 evidence still uses its original source bindings for recovery.
-The existing registry baseline integrity and SHA-256 identify the already
-published compatibility package; they are not fingerprints of current source.
-Verification of tested versus uploaded tarball bytes remains automatic.
-
-Impact output retains every observed probe. The v3 verification manifest keeps
-`impactProbeSet` equal to `releaseSet` and additionally seals `deferredImpact`
-(policy, canonical SHA-256 and non-publishable deferred probes). Manifest
-validation binds that evidence to the workflow commit, released versions and
-exact registry compatibility baseline. Deferred probes never become tarballs,
-outbox entries, publication attempts or recovery releases. Existing v3 manifests
-without deferral evidence retain their original validation rules.
-
-Keep deferred Changesets in `docs/pending-releases` with their declared bump
-levels. Review their descriptions against the final implementation and restore
-them before that package's later release. This releases
-only the selected package through the existing verified-tarball and protected
-Trusted Publishing flow; it does not authorize publishing local candidate packs.
-
-### 已发布成功但旧回执不确定时的只读核对
-
-若 npm 已包含原验证产物，但旧发布回执为 ambiguous，普通发布与恢复仍由 cutover 阻止。将修复合入 `main` 后，可在 `Publish Yakit UI packages` 的 `main` 分支手动运行：`reconciliation_only=true`、`recovery=false`，并填写原 `source_run_id` 与精确 `verification_artifact_id`。保留 `authorize_retry=false`，不填写重试或 incident 参数。
-
-此独立任务仅持有 Actions/Contents 读取权限，不使用 npm 环境、npm 凭据或 OIDC。它验证原 push 工作流、仓库、分支、提交、14 天保留窗口、下载 ZIP 的 SHA-256、完整 manifest/outbox 和历史回执；每个发布包的版本、dist-tag、SHA-1、SRI 及实际 tarball 字节必须与验证产物一致。任一包缺失、身份冲突或状态未知均终止，不会重试发布。核对成功才上传新的不可变恢复 intent，并在再次核对后追加成功 receipt；不会修改旧证据。后续 cutover 仅关闭相同 source run、outbox 与完整发布集合的旧状态，其他不确定发布仍阻塞。
-
-此入口不发布新版本，也不更新 GitHub release/tag。若需要补齐原发布的 GitHub 元数据，在核对成功后再次手动运行同一工作流，选择 `recovery=true`、`reconciliation_only=false`，继续使用原 `source_run_id` 和 `verification_artifact_id`，保留 `authorize_retry=false`，其余参数留空。当所有原产物均已发布且匹配时，`recovery-publish` 跳过，`recovery-metadata` 补齐 tag/release；此路径不会补跑 `post-publish` smoke。后续新版本仍由正常 push 流程发布。
-
-### 发布后的 npm 可见性等待
-
-`npm publish` 成功返回后，npm 仍可能需要几分钟才能让 registry 查询到新版本。发布脚本使用独立的 `PUBLICATION_REGISTRY_CONFIRMATION_TIMEOUT_MS`（默认及工作流配置均为 `300000`，即每包 5 分钟）确认版本、dist-tag 和产物哈希；先立即查询，再以 1、2、4、8 秒递增等待，后续间隔最多 15 秒。查询耗时计入等待预算，每轮输出状态和已用时间。普通发布和恢复发布共用此机制。
-
-`PUBLICATION_REGISTRY_PROPAGATION_WINDOW_MS` 仍仅用于重试授权前的缺失证据校验，与发布后确认窗口分开。确认期间只查询，不重复调用 `npm publish`；超时仍未确认时保留 ambiguous 回执，需按上面的只读核对流程处理。哈希、dist-tag 冲突或查询错误仍直接失败。
+如果某个包的变更需要延期，把说明和升级级别保存在 `docs/pending-releases/`。准备发布时再移入 `.changeset/`。CI 会单独记录未入选包的变化，本批只发布审核过的包。具体核对方法见[发布范围与历史记录核查](./release-impact-and-cutover.md)。

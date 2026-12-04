@@ -7,7 +7,7 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@yakit-libs/yakit-ui"],
+  "ignore": [],
   "privatePackages": {
     "version": false,
     "tag": false

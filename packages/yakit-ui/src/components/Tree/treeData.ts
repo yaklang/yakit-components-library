@@ -1,4 +1,4 @@
-import type { TreeDataNode } from 'antd'
+import type { DataNode as TreeDataNode } from '@rc-component/tree'
 import type { Key } from 'react'
 
 export const readNodeKey = (node: TreeDataNode, keyName: string): Key => {

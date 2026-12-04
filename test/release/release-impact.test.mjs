@@ -349,6 +349,7 @@ test('publish plan and package-specific release tags provide durable declaration
   const fixtureState = fixture()
   git(fixtureState.root, 'tag', `${UI}@1.0.0`)
   git(fixtureState.root, 'tag', `${ICONS}@2.0.0`)
+  git(fixtureState.root, 'tag', `${ICONS}@3.0.0-beta.1`)
   assert.deepEqual(
     releaseSetFromPublishPlan({
       version: 1,
@@ -359,7 +360,6 @@ test('publish plan and package-specific release tags provide durable declaration
   assert.deepEqual(
     await resolveReleaseImpactBaselines({
       root: fixtureState.root,
-      sourceRef: 'refs/heads/main',
     }),
     { [UI]: `${UI}@1.0.0`, [ICONS]: `${ICONS}@2.0.0` },
   )
@@ -392,7 +392,6 @@ test('initial icons fallback binds exact version, commit, and source snapshot', 
   assert.deepEqual(
     await resolveReleaseImpactBaselines({
       root: fixtureState.root,
-      sourceRef: 'refs/heads/main',
       policy: {
         schemaId: 'yakit-ui-release-impact-baselines/v1',
         initialTagFallbacks: {
@@ -403,7 +402,6 @@ test('initial icons fallback binds exact version, commit, and source snapshot', 
             expectedSnapshotHash,
           },
         },
-        prereleaseFallback: 'latest-stable-package-tag',
       },
     }),
     { [UI]: `${UI}@0.0.0`, [ICONS]: iconsCommit },
@@ -419,7 +417,7 @@ async function deferredFixture() {
   state.base = git(state.root, 'rev-parse', 'HEAD')
   write(state.root, 'packages/yakit-ui-icons/package.json', JSON.stringify({ name: ICONS, version: '1.0.1' }))
   write(state.root, 'packages/yakit-ui/src/icons/index.tsx', 'export const strokeWidth = 1;\n')
-  write(state.root, 'docs/deferred-ui.md', 'UI change remains pending until its own reviewed version release.\n')
+  write(state.root, 'docs/releasing-yakit-ui.md', 'Independent releases.\n')
   write(state.headSnapshotDirectory, 'yakit-ui/dist/index.js', 'export const strokeWidth = 1;\n')
   write(state.headSnapshotDirectory, 'yakit-ui-icons/index.js', 'export const strokeWidth = 1;\n')
   addVersionPackagesNoise(state, 'yakit-ui-icons', '1.0.1')
@@ -432,25 +430,36 @@ async function deferredFixture() {
   }
   const blocked = await computeReleaseImpact(options)
   assert.equal(blocked.status, 'BLOCK')
-  const policy = {
-    schemaId: 'yakit-ui-release-deferral/v2',
-    releases: [{ name: ICONS, version: '1.0.1' }],
-    deferred: [
-      {
-        package: UI,
+  write(state.root, '.changeset/release-plan.json', JSON.stringify([{ name: ICONS, version: '1.0.1' }]))
+  options.resolveBaseline = async (name, tag) => {
+    assert.equal(name, UI)
+    assert.equal(tag, 'latest')
+    return {
+      identity: {
         version: '1.0.0',
-        distTag: 'latest',
         integrity: 'sha512-' + Buffer.alloc(64).toString('base64'),
         sha256: 'f'.repeat(64),
-        baseRevision: state.base,
-        reason: 'Defer UI while independently publishing icons',
-        followUpPath: 'docs/deferred-ui.md',
       },
-    ],
+    }
   }
-  write(state.root, 'scripts/release/release-deferral-policy.json', JSON.stringify(policy))
-  return { state, options, policy }
+  return { state, options }
 }
+
+test('a recorded icons-only plan binds pending UI changes to the published UI baseline', async () => {
+  const { state, options } = await deferredFixture()
+  write(state.root, 'scripts/release/release-deferral-policy.json', 'obsolete file')
+  write(state.root, 'packages/yakit-ui/package.json', JSON.stringify({ name: UI, version: '1.1.0' }))
+  const result = await computeReleaseImpact(options)
+  assert.equal(result.status, 'PASS', result.reason)
+  assert.deepEqual(
+    impactProbesForRelease(result, [ICONS]).map((p) => p.package),
+    [ICONS],
+  )
+  write(state.root, '.changeset/release-plan.json', JSON.stringify([{ name: UI, version: '1.0.1' }]))
+  const blocked = await computeReleaseImpact(options)
+  assert.equal(blocked.status, 'BLOCK')
+  assert.match(blocked.reason, /Publish plan differs/)
+})
 
 test('explicit deferral preserves observed impact and only releases the selected package', async () => {
   const { options } = await deferredFixture()
@@ -483,11 +492,17 @@ for (const [name, mutate] of [
     },
   ],
   [
-    'UI version bump',
-    ({ state }) => write(state.root, 'packages/yakit-ui/package.json', JSON.stringify({ name: UI, version: '1.0.1' })),
+    'published baseline differs from the release tag',
+    ({ options }) => {
+      const original = options.resolveBaseline
+      options.resolveBaseline = async (...args) => {
+        const { identity } = await original(...args)
+        return { identity: { ...identity, version: '0.9.0' } }
+      }
+    },
   ],
-  ['missing followup', ({ state }) => write(state.root, 'docs/deferred-ui.md', '')],
-  ['malformed policy', ({ state }) => write(state.root, 'scripts/release/release-deferral-policy.json', '{')],
+  ['missing followup', ({ state }) => write(state.root, 'docs/releasing-yakit-ui.md', '')],
+  ['malformed release plan', ({ state }) => write(state.root, '.changeset/release-plan.json', '{')],
 ])
   test(`explicit deferral blocks ${name}`, async () => {
     const data = await deferredFixture()
@@ -508,7 +523,7 @@ test('deferral resolves release-tag baselines to their immutable commit', async 
   assert.equal(result.deferredImpact.probes[0].baseRevision, state.base)
 })
 
-test('an active deferral rejects publishing UI even when all observed packages are declared', async () => {
+test('an icons-only recorded scope rejects publishing UI even when both packages have changes', async () => {
   const { options } = await deferredFixture()
   const result = await computeReleaseImpact({
     ...options,
@@ -518,7 +533,7 @@ test('an active deferral rejects publishing UI even when all observed packages a
   assert.deepEqual(result.observedSet, [UI, ICONS])
   assert.deepEqual(result.declaredSet, [UI, ICONS])
   assert.equal(result.status, 'BLOCK')
-  assert.match(result.reason, /release context does not exactly match deferral policy/)
+  assert.match(result.reason, /Publish plan differs/)
 })
 
 for (const [file, content] of [
@@ -527,13 +542,13 @@ for (const [file, content] of [
   ['pnpm-lock.yaml', 'changed'],
 ]) {
   test(`v2 deferral records new input hashes automatically for ${file}`, async () => {
-    const { state, options, policy } = await deferredFixture()
+    const { state, options } = await deferredFixture()
     const before = await computeReleaseImpact(options)
     write(state.root, file, content)
     const after = await computeReleaseImpact(options)
     assert.equal(after.status, 'PASS', after.reason)
     assert.deepEqual(after.declaredSet, [ICONS])
-    assert.deepEqual(after.deferredImpact.policy, policy)
+    assert.deepEqual(after.deferredImpact.policy, before.deferredImpact.policy)
     const field = file === 'pnpm-lock.yaml' ? 'headLockHash' : 'headSourceHash'
     assert.notEqual(after.deferredImpact.probes[0][field], before.deferredImpact.probes[0][field])
     assert.deepEqual(

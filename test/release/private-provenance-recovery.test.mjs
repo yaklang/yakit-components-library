@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto'
 import test from 'node:test'
 
 import {
-  createPrivateProvenanceAuthorizedPublish,
   PRIVATE_PROVENANCE_REJECTION_SCHEMA,
   readPrivateProvenanceIncidentPolicy,
   resolvePrivateProvenanceIncident,
@@ -223,22 +222,6 @@ test('incident resolution binds exact logs, source, artifacts, and two registry 
     }),
     resolution,
   )
-})
-
-test('publish authorization expires fail-closed after environment approval delay', async () => {
-  const { policy, resolution } = await resolve()
-  let publishCalls = 0
-  const publish = createPrivateProvenanceAuthorizedPublish({
-    now: () => new Date(Date.parse(policy.notAfter) + 1).toISOString(),
-    policy,
-    publish: async () => {
-      publishCalls += 1
-    },
-    resolution,
-  })
-
-  await assert.rejects(() => publish({}), /authorization has expired/)
-  assert.equal(publishCalls, 0)
 })
 
 test('incident resolution rejects wrong job evidence and a registry-applied version', async () => {

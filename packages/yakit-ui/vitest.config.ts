@@ -8,7 +8,7 @@ const executablePath = (
 ).process?.env?.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 
 export default defineConfig({
-  plugins: [],
+  esbuild: { jsx: 'automatic' },
   define: {
     __EXPECTED_REACT_MAJOR__: JSON.stringify('19'),
   },

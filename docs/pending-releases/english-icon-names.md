@@ -2,7 +2,7 @@
 
 依据设计师更新后的 Figma 名称，迁移 32 个原中文命名图标（outline 19 个、solid 13 个）。SVG 内容、源节点与导出数量不变。
 
-这是公共 API 命名变更：旧导出不再保留，使用方应按下表更新 import 与 JSX。适用于 `@yakit-libs/yakit-ui` 与 `@yakit-libs/yakit-ui-icons` 及相应图标子入口。发布时需按破坏性变更处理。
+这是公共 API 命名变更：旧导出不再保留，使用方应按下表更新 import 与 JSX。从旧版 UI 的图标入口升级时，请把导入路径一并改为 `@yakit-libs/yakit-ui-icons` 或其 `/outline`、`/solid` 子入口。
 
 `Variable2Outlined` 与 `VariableOutlined` 的 Figma 名称均为 `Outline/variable`，用英文导出名区分；registry 的唯一标识使用 exportName/sourceNodeId，不应使用展示名称 figmaName。
 

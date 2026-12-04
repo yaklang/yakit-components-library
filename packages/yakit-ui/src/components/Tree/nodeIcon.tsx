@@ -1,6 +1,6 @@
+import type { DataNode as TreeDataNode } from '@rc-component/tree'
 import { DocumentOutlined, Link2Outlined, VariableOutlined } from '@yakit-libs/yakit-ui-icons/outline'
 import { FolderOpenSolid, FolderSolid } from '@yakit-libs/yakit-ui-icons/solid'
-import type { TreeDataNode } from 'antd'
 import type { ReactNode } from 'react'
 
 import type { WebsiteResourceType } from './type'

@@ -25,23 +25,28 @@ export const selectPopupVars = (overrides?: YakitSelectToken): CSSProperties | u
 }
 
 /** `checkbox` 为 true 时选中项不铺主色，改由左侧勾选框表达。用户传入的组件 token 覆盖同名默认值。 */
-export const createSelectTheme = (size: VisualSize, checkbox: boolean, overrides?: YakitSelectToken): ThemeConfig => ({
-  components: {
-    Select: {
-      selectorBg: color.bg,
-      hoverBorderColor: color.main,
-      activeBorderColor: color.main,
-      activeOutlineColor: color.mainFocus,
-      optionSelectedColor: checkbox ? color.text : color.main,
-      optionSelectedBg: checkbox ? 'transparent' : color.mainBg,
-      optionSelectedFontWeight: 400,
-      optionActiveBg: color.bgHover,
-      optionFontSize: size === 'large' ? 14 : 12,
-      optionLineHeight: size === 'large' ? 20 / 14 : 16 / 12,
-      optionHeight: size === 'large' ? 32 : 28,
-      optionPadding: '0 8px',
-      showArrowPaddingInlineEnd: 16,
-      ...defined(overrides),
+export const createSelectTheme = (
+  size: VisualSize,
+  checkbox: boolean,
+  overrides?: YakitSelectToken,
+): { components: { Select: YakitSelectToken } } =>
+  ({
+    components: {
+      Select: {
+        selectorBg: color.bg,
+        hoverBorderColor: color.main,
+        activeBorderColor: color.main,
+        activeOutlineColor: color.mainFocus,
+        optionSelectedColor: checkbox ? color.text : color.main,
+        optionSelectedBg: checkbox ? 'transparent' : color.mainBg,
+        optionSelectedFontWeight: 400,
+        optionActiveBg: color.bgHover,
+        optionFontSize: size === 'large' ? 14 : 12,
+        optionLineHeight: size === 'large' ? 20 / 14 : 16 / 12,
+        optionHeight: size === 'large' ? 32 : 28,
+        optionPadding: '0 8px',
+        showArrowPaddingInlineEnd: 16,
+        ...defined(overrides),
+      },
     },
-  },
-})
+  }) satisfies ThemeConfig

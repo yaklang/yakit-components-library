@@ -13,7 +13,6 @@ const DIGEST = /^sha256:[0-9a-f]{64}$/i
 
 export const PRIVATE_PROVENANCE_INCIDENT_POLICY_SCHEMA = 'yakit-ui-private-provenance-incident-policy/v1'
 export const PRIVATE_PROVENANCE_REJECTION_SCHEMA = 'yakit-ui-private-provenance-rejection/v1'
-export const BOUND_PRIVATE_PROVENANCE_REJECTION_SCHEMA = 'yakit-ui-bound-private-provenance-rejection/v1'
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex')
 
@@ -188,13 +187,7 @@ async function registryObservation(fetchImpl, release, observedAt) {
   }
 }
 
-export function validatePrivateProvenanceResolution({
-  cutoverEvidence,
-  now,
-  policy,
-  requireFreshRegistryObservation = true,
-  resolution,
-}) {
+export function validatePrivateProvenanceResolution({ cutoverEvidence, now, policy, resolution }) {
   validatePrivateProvenanceIncidentPolicy(policy)
   const { evidenceHash, ...payload } = resolution ?? {}
   if (
@@ -264,8 +257,7 @@ export function validatePrivateProvenanceResolution({
   )
     throw new Error('private provenance registry propagation window is invalid')
   if (
-    (requireFreshRegistryObservation &&
-      currentTime - Date.parse(observations[1][0].observedAt) > payload.observationMaxAgeMs) ||
+    currentTime - Date.parse(observations[1][0].observedAt) > payload.observationMaxAgeMs ||
     currentTime < Date.parse(observations[1][0].observedAt)
   )
     throw new Error('private provenance registry observation is stale')
@@ -288,32 +280,6 @@ export function validatePrivateProvenanceResolution({
     )
   }
   return resolution
-}
-
-export function validatePrivateProvenancePublishAuthorization({ now, policy, resolution }) {
-  return validatePrivateProvenanceResolution({
-    now,
-    policy,
-    requireFreshRegistryObservation: false,
-    resolution,
-  })
-}
-
-export function createPrivateProvenanceAuthorizedPublish({
-  now = () => new Date().toISOString(),
-  policy,
-  publish,
-  resolution,
-}) {
-  if (typeof publish !== 'function') throw new Error('private provenance publish callback is required')
-  return async (...arguments_) => {
-    validatePrivateProvenancePublishAuthorization({
-      now: typeof now === 'function' ? now() : now,
-      policy,
-      resolution,
-    })
-    return publish(...arguments_)
-  }
 }
 
 export async function resolvePrivateProvenanceIncident({
@@ -438,52 +404,6 @@ export async function resolvePrivateProvenanceIncident({
     resolution,
   })
   return resolution
-}
-
-export async function bindPrivateProvenanceResolutionArtifact({
-  artifactDigest,
-  artifactId,
-  currentRunId,
-  fetchImpl = fetch,
-  now = new Date().toISOString(),
-  repository,
-  resolutionPath,
-  token,
-}) {
-  const policy = await readPrivateProvenanceIncidentPolicy()
-  if (!artifactDigest || !artifactId || !currentRunId || !repository || !resolutionPath || !token)
-    throw new Error('private provenance resolution binding is incomplete')
-  const resolutionBytes = await readFile(resolutionPath)
-  const resolution = JSON.parse(resolutionBytes.toString('utf8'))
-  validatePrivateProvenanceResolution({ now, policy, resolution })
-  const response = await githubResponse(
-    fetchImpl,
-    `https://api.github.com/repos/${repository}/actions/artifacts/${encodeURIComponent(artifactId)}`,
-    token,
-  )
-  const artifact = await response.json()
-  const normalizedDigest = artifactDigest.startsWith('sha256:') ? artifactDigest : `sha256:${artifactDigest}`
-  if (
-    String(artifact.id) !== String(artifactId) ||
-    artifact.expired ||
-    artifact.digest !== normalizedDigest ||
-    String(artifact.workflow_run?.id) !== String(currentRunId) ||
-    String(artifact.workflow_run?.repository_id) !== policy.repository.id ||
-    artifact.name !== `yakit-ui-incident-resolution-${policy.incidentId}-${currentRunId}`
-  )
-    throw new Error('private provenance resolution artifact identity mismatch')
-  const payload = {
-    schemaId: BOUND_PRIVATE_PROVENANCE_REJECTION_SCHEMA,
-    schemaVersion: 1,
-    resolution,
-    resolutionSha256: sha256(resolutionBytes),
-    resolutionArtifact: {
-      id: String(artifact.id),
-      digest: artifact.digest,
-      workflowRunId: String(artifact.workflow_run.id),
-    },
-  }
-  return { ...payload, evidenceHash: payloadHash(payload) }
 }
 
 async function main() {

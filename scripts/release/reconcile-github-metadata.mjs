@@ -2,6 +2,8 @@
 
 import process from 'node:process'
 
+import { stableVersion } from './stable-version.mjs'
+
 function requiredEnvironment(name) {
   const value = process.env[name]
   if (!value) throw new Error(`${name} is required`)
@@ -13,10 +15,12 @@ const tag = requiredEnvironment('RELEASE_TAG')
 const commit = requiredEnvironment('RELEASE_COMMIT')
 const packageName = requiredEnvironment('PACKAGE_NAME')
 const packageVersion = requiredEnvironment('PACKAGE_VERSION')
+const notes = process.env.RELEASE_NOTES
 const token = requiredEnvironment('GITHUB_TOKEN')
 const supportedPackageNames = new Set(['yakit-ui', '@yakit-libs/yakit-ui', '@yakit-libs/yakit-ui-icons'])
 
 if (!/^[0-9a-f]{40}$/i.test(commit)) throw new Error('RELEASE_COMMIT must be a full Git commit SHA')
+if (!stableVersion.test(packageVersion)) throw new Error('GitHub releases require a stable package version')
 if (!supportedPackageNames.has(packageName) || tag !== `${packageName}@${packageVersion}`) {
   throw new Error('release tag does not match the package identity')
 }
@@ -72,16 +76,18 @@ try {
 }
 if (!release) {
   release = await github('POST', '/releases', {
-    body: `Automated release for ${packageName}@${packageVersion}.`,
+    make_latest: 'legacy',
+    body: notes || `Automated release for ${packageName}@${packageVersion}.`,
     draft: false,
-    generate_release_notes: true,
+    generate_release_notes: false,
     name: tag,
-    prerelease: packageVersion.includes('-'),
     tag_name: tag,
     target_commitish: commit,
   })
 } else if (release.tag_name !== tag) {
   throw new Error('existing GitHub release has conflicting tag metadata')
+} else if (notes && release.body !== notes) {
+  release = await github('PATCH', `/releases/${release.id}`, { body: notes })
 }
 
 console.log(

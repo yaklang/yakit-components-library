@@ -7,7 +7,11 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
-import { assertDeferredReleaseScope, buildDeferredImpact, validateDeferredImpact } from './release-deferrals.mjs'
+import { assertRecordedReleaseScope, scopeFile } from './changeset-release-scope.mjs'
+import { stableVersion } from './stable-version.mjs'
+import { ICONS, UI } from './storybook-release.mjs'
+import { freezeIconsBaseline, installIconsBaseline, resolveCompatibilityBaseline } from './compatibility-baseline.mjs'
+import { buildDeferredImpact, validateDeferredImpact } from './release-deferrals.mjs'
 
 import { assertImpactOutputPublishSafe, PUBLIC_PACKAGES } from './impact-probes.mjs'
 export { assertImpactOutputPublishSafe, PUBLIC_PACKAGES } from './impact-probes.mjs'
@@ -49,50 +53,12 @@ function runGit(args, root = ROOT) {
   })
 }
 
-function parseVersion(version) {
-  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(version)
-  if (!match) return null
-  return {
-    core: match.slice(1, 4).map(Number),
-    prerelease: match[4]?.split('.') ?? [],
-  }
-}
-
-function compareVersions(left, right) {
-  const a = parseVersion(left)
-  const b = parseVersion(right)
-  if (!a || !b) throw new Error('release impact tag contains invalid SemVer')
-  for (let index = 0; index < 3; index += 1) {
-    if (a.core[index] !== b.core[index]) return a.core[index] - b.core[index]
-  }
-  if (a.prerelease.length === 0 || b.prerelease.length === 0) {
-    if (a.prerelease.length === b.prerelease.length) return 0
-    return a.prerelease.length === 0 ? 1 : -1
-  }
-  const length = Math.max(a.prerelease.length, b.prerelease.length)
-  for (let index = 0; index < length; index += 1) {
-    const leftPart = a.prerelease[index]
-    const rightPart = b.prerelease[index]
-    if (leftPart === undefined) return -1
-    if (rightPart === undefined) return 1
-    if (leftPart === rightPart) continue
-    const leftNumber = /^\d+$/.test(leftPart)
-    const rightNumber = /^\d+$/.test(rightPart)
-    if (leftNumber && rightNumber) return Number(leftPart) - Number(rightPart)
-    if (leftNumber !== rightNumber) return leftNumber ? -1 : 1
-    return leftPart.localeCompare(rightPart)
-  }
-  return 0
-}
-
-function versionsFromTags(root, packageName) {
+function latestStableTag(root, packageName) {
   const prefix = `${packageName}@`
-  return runGit(['tag', '--list', `${prefix}*`], root)
+  return runGit(['tag', '--list', '--sort=-version:refname', `${prefix}*`], root)
     .trim()
     .split('\n')
-    .filter(Boolean)
-    .map((tag) => ({ tag, version: tag.slice(prefix.length) }))
-    .filter(({ version }) => parseVersion(version))
+    .find((tag) => stableVersion.test(tag.slice(prefix.length)))
 }
 
 export function releaseSetFromPublishPlan(plan) {
@@ -119,29 +85,15 @@ export function releaseVersionsFromPublishPlan(plan) {
   )
 }
 
-export async function resolveReleaseImpactBaselines({ root = ROOT, sourceRef, policy = IMPACT_BASELINE_POLICY }) {
+export async function resolveReleaseImpactBaselines({ root = ROOT, policy = IMPACT_BASELINE_POLICY } = {}) {
   if (policy?.schemaId !== 'yakit-ui-release-impact-baselines/v1')
     throw new Error('unsupported release impact baseline policy')
-  const prereleaseTag = sourceRef?.startsWith('refs/heads/pre/') ? sourceRef.slice('refs/heads/pre/'.length) : null
   const baseRevisions = {}
   for (const packageName of PUBLIC_PACKAGES) {
-    const tags = versionsFromTags(root, packageName)
-    const candidates = prereleaseTag
-      ? tags.filter(({ version }) => parseVersion(version)?.prerelease[0] === prereleaseTag)
-      : tags.filter(({ version }) => parseVersion(version)?.prerelease.length === 0)
-    const selected = candidates.sort((left, right) => compareVersions(right.version, left.version))[0]
-    if (selected) {
-      baseRevisions[packageName] = selected.tag
+    const tag = latestStableTag(root, packageName)
+    if (tag) {
+      baseRevisions[packageName] = tag
       continue
-    }
-    if (prereleaseTag && policy.prereleaseFallback === 'latest-stable-package-tag') {
-      const stable = tags
-        .filter(({ version }) => parseVersion(version)?.prerelease.length === 0)
-        .sort((left, right) => compareVersions(right.version, left.version))[0]
-      if (stable) {
-        baseRevisions[packageName] = stable.tag
-        continue
-      }
     }
     const fallback = policy.initialTagFallbacks?.[packageName]
     if (!fallback) throw new Error(`no reviewed impact baseline tag for ${packageName}`)
@@ -149,7 +101,7 @@ export async function resolveReleaseImpactBaselines({ root = ROOT, sourceRef, po
       !fallback.revision ||
       !/^[0-9a-f]{40}$/i.test(fallback.expectedCommit ?? '') ||
       !/^[0-9a-f]{64}$/i.test(fallback.expectedSnapshotHash ?? '') ||
-      !parseVersion(fallback.expectedVersion)
+      !stableVersion.test(fallback.expectedVersion)
     )
       throw new Error(`initial baseline identity for ${packageName} is incomplete`)
     const commit = runGit(['rev-parse', '--verify', `${fallback.revision}^{commit}`], root).trim()
@@ -356,7 +308,7 @@ export async function comparePackageSnapshots({
   return snapshots
 }
 
-async function createIsolatedSnapshot({ root, revision }) {
+async function createIsolatedSnapshot({ root, revision, iconsBaseline }) {
   if (revision === WORKTREE)
     throw new Error('WORKTREE cannot be built hermetically; provide --head-snapshot-dir or a committed head revision')
   const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), 'yakit-release-impact-'))
@@ -368,11 +320,9 @@ async function createIsolatedSnapshot({ root, revision }) {
       cwd: checkout,
       stdio: 'inherit',
     })
-    execFileSync('pnpm', ['--filter', '@yakit-libs/yakit-ui-icons', 'run', 'build'], {
-      cwd: checkout,
-      stdio: 'inherit',
-    })
-    execFileSync('pnpm', ['--filter', '@yakit-libs/yakit-ui', 'run', 'build:package'], {
+    if (iconsBaseline) await installIconsBaseline(checkout, iconsBaseline)
+    else execFileSync('pnpm', ['--filter', ICONS, 'run', 'build'], { cwd: checkout, stdio: 'inherit' })
+    execFileSync('pnpm', ['--filter', UI, 'run', iconsBaseline ? 'build:package:prepared' : 'build:package'], {
       cwd: checkout,
       stdio: 'inherit',
     })
@@ -381,6 +331,12 @@ async function createIsolatedSnapshot({ root, revision }) {
       ['@yakit-libs/yakit-ui', 'yakit-ui'],
       ['@yakit-libs/yakit-ui-icons', 'yakit-ui-icons'],
     ]) {
+      const destination = path.join(snapshotDirectory, directory)
+      await mkdir(destination)
+      if (name === ICONS && iconsBaseline) {
+        execFileSync('tar', ['-xzf', iconsBaseline.tarball, '--strip-components=1', '-C', destination])
+        continue
+      }
       const packDirectory = path.join(temporaryRoot, `pack-${directory}`)
       await mkdir(packDirectory)
       execFileSync('pnpm', ['--filter', name, 'pack', '--pack-destination', packDirectory], {
@@ -389,8 +345,6 @@ async function createIsolatedSnapshot({ root, revision }) {
       })
       const tarballs = (await readdir(packDirectory)).filter((file) => file.endsWith('.tgz'))
       if (tarballs.length !== 1) throw new Error(`${name} isolated pack produced ${tarballs.length} tarballs`)
-      const destination = path.join(snapshotDirectory, directory)
-      await mkdir(destination)
       execFileSync('tar', ['-xzf', path.join(packDirectory, tarballs[0]), '--strip-components=1', '-C', destination], {
         stdio: 'inherit',
       })
@@ -403,12 +357,12 @@ async function createIsolatedSnapshot({ root, revision }) {
   }
 }
 
-export async function createIsolatedSnapshotPair({ root = ROOT, baseRevision, headRevision }) {
+export async function createIsolatedSnapshotPair({ root = ROOT, baseRevision, headRevision, iconsBaseline }) {
   const created = []
   try {
     const base = await createIsolatedSnapshot({ root, revision: baseRevision })
     created.push(base)
-    const head = await createIsolatedSnapshot({ root, revision: headRevision })
+    const head = await createIsolatedSnapshot({ root, revision: headRevision, iconsBaseline })
     created.push(head)
     return {
       baseDirectory: base.snapshotDirectory,
@@ -429,19 +383,24 @@ export async function createIsolatedSnapshotPair({ root = ROOT, baseRevision, he
   }
 }
 
-export async function createIsolatedImpactSnapshots({ root = ROOT, baseRevisions, headRevision }) {
+export async function createIsolatedImpactSnapshots({ root = ROOT, baseRevisions, headRevision, iconsBaseline }) {
   const created = new Map()
-  const snapshotFor = async (revision) => {
-    if (!created.has(revision)) created.set(revision, await createIsolatedSnapshot({ root, revision }))
-    return created.get(revision)
+  const snapshotFor = async (revision, pinned) => {
+    const key = pinned ? revision + ':pinned-icons' : revision
+    if (!created.has(key)) created.set(key, await createIsolatedSnapshot({ root, revision, iconsBaseline: pinned }))
+    return created.get(key)
   }
   try {
-    const head = await snapshotFor(headRevision)
+    const head = await snapshotFor(headRevision, iconsBaseline)
     const baseDirectories = {}
     for (const packageName of PUBLIC_PACKAGES) {
       const revision = baseRevisions[packageName]
       if (!revision) throw new Error(`missing isolated baseline for ${packageName}`)
-      baseDirectories[packageName] = (await snapshotFor(revision)).snapshotDirectory
+      // For UI-only releases the published Icons tarball is both the baseline and the runtime dependency.
+      baseDirectories[packageName] =
+        iconsBaseline && packageName === ICONS
+          ? head.snapshotDirectory
+          : (await snapshotFor(revision)).snapshotDirectory
     }
     return {
       baseDirectories,
@@ -466,8 +425,7 @@ async function revisionText(root, revision, file) {
   return revision === WORKTREE ? readFile(path.join(root, file), 'utf8') : runGit(['show', `${revision}:${file}`], root)
 }
 
-async function readDeferralPolicy(root, revision) {
-  const file = 'scripts/release/release-deferral-policy.json'
+async function optionalRevisionJson(root, revision, file) {
   if (revision !== WORKTREE) {
     if (!runGit(['ls-tree', '--name-only', revision, '--', file], root).trim()) return undefined
   } else {
@@ -491,6 +449,8 @@ export async function computeReleaseImpact({
   headSnapshotDirectory,
   declaredSetOverride,
   expectedVersions = {},
+  pinnedIcons,
+  resolveBaseline = resolveCompatibilityBaseline,
 }) {
   const resolvedBaseRevisions = Object.fromEntries(
     PUBLIC_PACKAGES.map((packageName) => [packageName, baseRevisions?.[packageName] ?? baseRevision]),
@@ -561,8 +521,17 @@ export async function computeReleaseImpact({
       snapshots,
     }
   }
+  // Keep the source evidence for unshipped Icons changes without having to build them.
+  const deferredIconsChanges =
+    pinnedIcons &&
+    runGit(
+      ['diff', '--name-only', resolvedBaseRevisions[ICONS], headRevision, '--', 'packages/yakit-ui-icons'],
+      root,
+    ).trim()
   const observedSet = PUBLIC_PACKAGES.filter(
-    (name) => stableJson(packageSnapshots[name].base) !== stableJson(packageSnapshots[name].head),
+    (name) =>
+      (name === ICONS && deferredIconsChanges) ||
+      stableJson(packageSnapshots[name].base) !== stableJson(packageSnapshots[name].head),
   )
   let declaredSet
   try {
@@ -655,37 +624,43 @@ export async function computeReleaseImpact({
     })
   }
   try {
-    const policy = await readDeferralPolicy(root, headRevision)
-    if (policy) {
-      // An active deferral also constrains an otherwise matching release set:
-      // publishing both changed packages must not silently bypass the policy.
-      assertDeferredReleaseScope(
-        policy,
-        declaredSet.map((name) => ({ name, version: expectedVersions[name] })),
-      )
-      if (status === 'BLOCK') {
-        const deferredSet = observedSet.filter((name) => !declaredSet.includes(name))
-        if (!declaredSet.every((name) => observedSet.includes(name)))
-          throw new Error('deferral cannot authorize an unobserved release')
-        const probes = impactProbeSet.filter((probe) => deferredSet.includes(probe.package))
-        deferredImpact = buildDeferredImpact(policy, probes)
-        validateDeferredImpact(deferredImpact, {
-          releases: declaredSet.map((name) => ({
-            name,
-            version: expectedVersions[name],
-          })),
-          headRevision,
-        })
-        for (const item of policy.deferred) {
-          const file = `packages/${item.package.split('/').at(-1)}/package.json`
-          for (const revision of [resolvedBaseRevisions[item.package], headRevision]) {
-            const manifest = JSON.parse(await revisionText(root, revision, file))
-            if (manifest.version !== item.version)
-              throw new Error(`deferred ${item.package} version must remain ${item.version}`)
-          }
-          if (!(await revisionText(root, headRevision, item.followUpPath)).trim())
-            throw new Error('deferred package follow-up record is empty')
+    const recorded = declaredSetOverride && (await optionalRevisionJson(root, headRevision, scopeFile))
+    if (recorded) {
+      const releases = declaredSet.map((name) => ({ name, version: expectedVersions[name] }))
+      assertRecordedReleaseScope(recorded, releases)
+      // A non-releasing workspace may accumulate changes until it has its own changeset.
+      // Bind that probe to the exact published counterpart used by consumer verification.
+      if (releases.length === 1 && observedSet.length === 2) {
+        const counterpart = PUBLIC_PACKAGES.find((name) => name !== releases[0].name)
+        const identity =
+          counterpart === ICONS && pinnedIcons ? pinnedIcons : (await resolveBaseline(counterpart, 'latest')).identity
+        const { version, integrity, sha256 } = identity
+        const baseRevision = runGit(['rev-parse', `${resolvedBaseRevisions[counterpart]}^{commit}`], root).trim()
+        const policy = {
+          schemaId: 'yakit-ui-release-deferral/v2',
+          releases,
+          deferred: [
+            {
+              package: counterpart,
+              version,
+              integrity,
+              sha256,
+              baseRevision,
+              distTag: 'latest',
+              reason: 'The consumed changesets selected only the other workspace package.',
+              followUpPath: 'docs/releasing-yakit-ui.md',
+            },
+          ],
         }
+        const probes = impactProbeSet.filter((probe) => probe.package === counterpart)
+        deferredImpact = buildDeferredImpact(policy, probes)
+        validateDeferredImpact(deferredImpact, { releases, headRevision })
+        const file = `packages/${counterpart.split('/').at(-1)}/package.json`
+        const baseline = JSON.parse(await revisionText(root, baseRevision, file))
+        if (baseline.version !== version)
+          throw new Error(`published ${counterpart} baseline version differs from its release tag`)
+        if (!(await revisionText(root, headRevision, policy.deferred[0].followUpPath)).trim())
+          throw new Error('deferred package follow-up record is empty')
         status = 'PASS'
       }
     }
@@ -759,17 +734,21 @@ async function main() {
     return index === -1 ? fallback : args[index + 1]
   }
   const output = value('--output', process.env.RELEASE_IMPACT_OUTPUT)
+  if (!output) throw new Error('--output or RELEASE_IMPACT_OUTPUT is required')
   let baseRevision = value('--base', process.env.RELEASE_BASE_REVISION)
   const headRevision = value('--head', process.env.RELEASE_HEAD_REVISION ?? WORKTREE)
   const publishPlanPath = value('--publish-plan', process.env.RELEASE_PUBLISH_PLAN)
-  const sourceRef = value('--source-ref', process.env.GITHUB_REF)
   const publishPlan = publishPlanPath ? JSON.parse(await readFile(path.resolve(publishPlanPath), 'utf8')) : undefined
   const declaredSetOverride = publishPlan ? releaseSetFromPublishPlan(publishPlan) : undefined
   const expectedVersions = publishPlan ? releaseVersionsFromPublishPlan(publishPlan) : {}
-  const baseRevisions = args.includes('--from-release-tags')
-    ? await resolveReleaseImpactBaselines({ sourceRef })
-    : undefined
+  const baseRevisions = args.includes('--from-release-tags') ? await resolveReleaseImpactBaselines() : undefined
   if (!baseRevision && baseRevisions) baseRevision = baseRevisions[PUBLIC_PACKAGES[0]]
+  const uiOnly = declaredSetOverride?.length === 1 && declaredSetOverride[0] === UI
+  const iconsBaseline =
+    uiOnly && args.includes('--build-isolated')
+      ? await freezeIconsBaseline(path.dirname(path.resolve(output)))
+      : undefined
+  if (iconsBaseline && baseRevisions) baseRevisions[ICONS] = ICONS + '@' + iconsBaseline.identity.version
   let isolated
   try {
     if (args.includes('--build-isolated')) {
@@ -777,10 +756,12 @@ async function main() {
         ? await createIsolatedImpactSnapshots({
             baseRevisions,
             headRevision,
+            iconsBaseline,
           })
         : await createIsolatedSnapshotPair({
             baseRevision,
             headRevision,
+            iconsBaseline,
           })
     }
     const result = assertImpactOutputPublishSafe(
@@ -795,9 +776,9 @@ async function main() {
           isolated?.headDirectory ?? value('--head-snapshot-dir', process.env.RELEASE_HEAD_SNAPSHOT_DIR),
         declaredSetOverride,
         expectedVersions,
+        pinnedIcons: iconsBaseline?.identity,
       }),
     )
-    if (!output) throw new Error('--output or RELEASE_IMPACT_OUTPUT is required')
     await mkdir(path.dirname(path.resolve(output)), { recursive: true })
     await writeFile(path.resolve(output), `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' })
     console.log(JSON.stringify(result, null, 2))

@@ -1,5 +1,5 @@
+import type { DataNode as TreeDataNode } from '@rc-component/tree'
 import { DocumentOutlined, FolderOpenOutlined, FolderOutlined } from '@yakit-libs/yakit-ui-icons/outline'
-import type { TreeDataNode } from 'antd'
 import classNames from 'classnames'
 import { useRef, useState, type ReactNode } from 'react'
 

@@ -96,7 +96,7 @@ const resolveVariant = (variant: TagVariant | undefined, bordered: boolean | und
   return 'soft'
 }
 
-const TagInternal = memo(function TagInternal({
+export const TagInternal = memo(function TagInternal({
   size: sizeProp,
   color: colorProp = 'default',
   variant: variantProp,
@@ -119,11 +119,12 @@ const TagInternal = memo(function TagInternal({
   ellipsis = false,
   disabled: disabledProp,
   children,
+  contentProps,
   className,
   rootClassName,
   style,
   'aria-label': ariaLabel,
-}: TagProps) {
+}: TagProps & { contentProps?: { className?: string; style?: CSSProperties } }) {
   const config = useYakitConfig()
   const size = normalizeSize(sizeProp ?? (config.componentSize as TagSize | 'huge' | undefined))
   const disabled = disabledProp ?? config.componentDisabled ?? false
@@ -349,7 +350,12 @@ const TagInternal = memo(function TagInternal({
       {avatar ? <span className={`${prefixCls}-avatar`}>{avatar}</span> : null}
       {iconNode ? <span className={`${prefixCls}-icon`}>{iconNode}</span> : null}
       {isRenderableContent(resolvedChildren) ? (
-        <span ref={contentRef} className={`${prefixCls}-content`} title={contentTitle}>
+        <span
+          ref={contentRef}
+          className={classNames(`${prefixCls}-content`, contentProps?.className)}
+          style={contentProps?.style}
+          title={contentTitle}
+        >
           {resolvedChildren}
         </span>
       ) : null}

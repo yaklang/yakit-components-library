@@ -1,4 +1,12 @@
-import type { ComponentToken } from 'antd/es/tree/style'
-
-/** antd Tree 组件 token。未传的项用当前皮肤的默认值。 */
-export type YakitTreeToken = Partial<ComponentToken>
+/** Tree 组件可覆盖的主题参数。 */
+export interface YakitTreeToken {
+  titleHeight?: number
+  switcherSize?: number
+  indentSize?: number
+  nodeHoverBg?: string
+  nodeHoverColor?: string
+  nodeSelectedBg?: string
+  nodeSelectedColor?: string
+  directoryNodeSelectedColor?: string
+  directoryNodeSelectedBg?: string
+}
