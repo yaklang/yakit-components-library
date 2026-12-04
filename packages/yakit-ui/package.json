@@ -69,10 +69,12 @@
     "build:package:prepared": "pnpm run build:lib:prepared && pnpm run verify:package"
   },
   "dependencies": {
+    "@rc-component/select": "~1.10.1",
+    "@rc-component/tree": "~1.4.0",
     "@yakit-libs/color": "1.4.1",
     "classnames": "^2.5.1",
     "antd": "^6.6.7",
-    "@yakit-libs/yakit-ui-icons": "workspace:^"
+    "@yakit-libs/yakit-ui-icons": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.2.0 || ^19.0.0",

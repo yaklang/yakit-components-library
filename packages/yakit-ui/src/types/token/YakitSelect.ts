@@ -1,4 +1,29 @@
-import type { ComponentToken } from 'antd/es/select/style'
+import type { CSSProperties } from 'react'
 
-/** antd Select 组件 token。未传的项用组件库默认值。 */
-export type YakitSelectToken = Partial<ComponentToken>
+/** Select 组件可覆盖的主题参数。 */
+export interface YakitSelectToken {
+  multipleItemBg?: string
+  multipleItemBorderColor?: string
+  multipleItemHeight?: number
+  multipleItemHeightSM?: number
+  multipleItemHeightLG?: number
+  multipleSelectorBgDisabled?: string
+  multipleItemColorDisabled?: string
+  multipleItemBorderColorDisabled?: string
+  zIndexPopup?: number
+  optionSelectedColor?: string
+  optionSelectedFontWeight?: CSSProperties['fontWeight']
+  optionSelectedBg?: string
+  optionActiveBg?: string
+  optionPadding?: CSSProperties['padding']
+  optionFontSize?: number
+  optionLineHeight?: CSSProperties['lineHeight']
+  optionHeight?: number
+  selectorBg?: string
+  clearBg?: string
+  singleItemHeightLG?: number
+  showArrowPaddingInlineEnd?: number
+  hoverBorderColor?: string
+  activeBorderColor?: string
+  activeOutlineColor?: string
+}

@@ -1,3 +1,4 @@
+import type { DefaultOptionType } from '@rc-component/select'
 import {
   CheckOutlined,
   ChevronDownOutlined,
@@ -7,7 +8,6 @@ import {
 import { XCircleSolid } from '@yakit-libs/yakit-ui-icons/solid'
 import { ConfigProvider, Select as AntSelect } from 'antd'
 import type { ThemeConfig } from 'antd'
-import type { DefaultOptionType, SelectProps as AntSelectProps } from 'antd/es/select'
 import classNames from 'classnames'
 import {
   forwardRef,
@@ -66,7 +66,7 @@ const mergePopupClass = (base: string, popup: unknown) => {
   return { root: base }
 }
 
-const mergePopupVars = (incoming: AntSelectProps['styles'], popupVars?: CSSProperties): AntSelectProps['styles'] => {
+const mergePopupVars = (incoming: SelectProps['styles'], popupVars?: CSSProperties): SelectProps['styles'] => {
   if (!popupVars) return incoming
   if (typeof incoming === 'function') {
     return (info) => {
@@ -90,10 +90,10 @@ const mergePopupVars = (incoming: AntSelectProps['styles'], popupVars?: CSSPrope
 }
 
 const mergeSemantic = (
-  incoming: AntSelectProps['classNames'],
+  incoming: SelectProps['classNames'],
   root: string,
   popupRoot: string,
-): AntSelectProps['classNames'] => {
+): SelectProps['classNames'] => {
   if (typeof incoming === 'function') {
     return (info) => {
       const resolved = incoming(info) ?? {}
@@ -245,7 +245,7 @@ const SelectInner = <ValueType, OptionType extends DefaultOptionType = DefaultOp
         ? { ...allowClear, clearIcon: allowClear.clearIcon ?? clearIcon }
         : allowClear
 
-  const defaultTagRender: NonNullable<AntSelectProps<ValueType, OptionType>['tagRender']> = (tag) => (
+  const defaultTagRender: NonNullable<SelectProps<ValueType, OptionType>['tagRender']> = (tag) => (
     <span
       className={`${prefixCls}-tag`}
       onMouseDown={(event) => {
@@ -271,7 +271,7 @@ const SelectInner = <ValueType, OptionType extends DefaultOptionType = DefaultOp
     </span>
   )
 
-  const renderOption: AntSelectProps<ValueType, OptionType>['optionRender'] = showOptionRow
+  const renderOption: SelectProps<ValueType, OptionType>['optionRender'] = showOptionRow
     ? (option, info) => {
         if (optionRender) return optionRender(option, info)
         const selected = isOptionSelected(currentValue, option.value)

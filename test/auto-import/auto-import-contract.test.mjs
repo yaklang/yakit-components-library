@@ -33,6 +33,18 @@ const installSets = {
   'icons-only': ['icons'],
   'ui-only': ['ui'],
 }
+const releasePackages = process.env.AUTO_IMPORT_RELEASE_PACKAGES
+  ? JSON.parse(process.env.AUTO_IMPORT_RELEASE_PACKAGES)
+  : ['@yakit-libs/yakit-ui', '@yakit-libs/yakit-ui-icons']
+const released = {
+  icons: releasePackages.includes('@yakit-libs/yakit-ui-icons'),
+  ui: releasePackages.includes('@yakit-libs/yakit-ui'),
+}
+if (released.ui && !released.icons)
+  packageRoots.icons = realpathSync(join(packageRoots.ui, 'node_modules/@yakit-libs/yakit-ui-icons'))
+const peerRoot = released.ui && !released.icons ? packageRoots.ui : packageRoots.icons
+const selectedInstallSets = Object.keys(installSets).filter((set) => installSets[set].every((key) => released[key]))
+assert.ok(selectedInstallSets.length, 'At least one released package is required for auto-import tests')
 const importScenarios = [
   { id: 'outline-root', subpath: '', symbolName: 'HomeOutlined' },
   { id: 'outline-family', subpath: 'outline', symbolName: 'HomeOutlined' },
@@ -76,7 +88,9 @@ function scenarioContract(scenario) {
 }
 
 function verifyPrerequisites() {
-  for (const [name, root] of Object.entries(packageRoots)) {
+  // Every fixture uses icons. Only fixtures with UI need its built declarations.
+  for (const name of released.ui ? ['icons', 'ui'] : ['icons']) {
+    const root = packageRoots[name]
     assert.ok(existsSync(resolve(root, 'dist/index.d.ts')), `${name} package must be built`)
   }
   for (const installation of typescriptInstallations) {
@@ -115,8 +129,8 @@ function createFixture(suiteRoot, installSet, moduleResolution, syntax) {
   // Installing UI now installs icons transitively, without making it a direct
   // dependency of the consumer's package.json.
   if (installSet === 'ui-only') copyPackage(fixtureRoot, packageRoots.icons)
-  linkConsumerDependency(fixtureRoot, 'react', resolve(packageRoots.icons, 'node_modules/react'))
-  linkConsumerDependency(fixtureRoot, '@types/react', resolve(packageRoots.icons, 'node_modules/@types/react'))
+  linkConsumerDependency(fixtureRoot, 'react', resolve(peerRoot, 'node_modules/react'))
+  linkConsumerDependency(fixtureRoot, '@types/react', resolve(peerRoot, 'node_modules/@types/react'))
   writeFileSync(
     resolve(fixtureRoot, 'package.json'),
     `${JSON.stringify({ dependencies, private: true, type: 'module' }, null, 2)}\n`,
@@ -434,7 +448,7 @@ for (const installation of typescriptInstallations) {
     const suiteRoot = mkdtempSync(join(tmpdir(), 'yakit-auto-import-'))
     const results = []
     try {
-      for (const installSet of Object.keys(installSets)) {
+      for (const installSet of selectedInstallSets) {
         for (const moduleResolution of ['bundler', 'nodenext']) {
           for (const syntax of ['ts', 'tsx']) {
             const client = new TsserverClient(installation.serverPath)

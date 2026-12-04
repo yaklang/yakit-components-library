@@ -1,5 +1,6 @@
+import type { DataNode as TreeDataNode } from '@rc-component/tree'
 import { ConfigProvider, Tree as AntTree } from 'antd'
-import type { ThemeConfig, TreeDataNode } from 'antd'
+import type { ThemeConfig } from 'antd'
 import classNames from 'classnames'
 import { forwardRef, useImperativeHandle, useMemo, useRef, type Key, type ReactElement, type ReactNode } from 'react'
 

@@ -71,7 +71,7 @@ test('private UI assets are checked independently and unknown assets fail', asyn
 test('UI consumes icons internally and exposes components and styles', async () => {
   const read = async (file) => readFile(new URL(`../../${file}`, import.meta.url), 'utf8')
   const ui = JSON.parse(await read('packages/yakit-ui/package.json'))
-  assert.equal(ui.dependencies['@yakit-libs/yakit-ui-icons'], 'workspace:^')
+  assert.equal(ui.dependencies['@yakit-libs/yakit-ui-icons'], 'workspace:*')
   assert.deepEqual(Object.keys(ui.exports).sort(), ['.', './style.css'])
   const icons = JSON.parse(await read('packages/yakit-ui-icons/package.json'))
   assert.equal(icons.dependencies['@yakit-libs/yakit-ui'], undefined)

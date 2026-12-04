@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -9,11 +8,13 @@ import process from 'node:process'
 
 import { createVerificationManifest, sha256File, validateVerificationManifest } from './verification-manifest.mjs'
 import { createPublicationOutbox } from './publication-consumer.mjs'
+import { readIconsBaseline, resolveCompatibilityBaseline } from './compatibility-baseline.mjs'
 import { impactProbesForRelease } from './release-impact.mjs'
+import { stableVersion } from './stable-version.mjs'
+import { ICONS, UI } from './storybook-release.mjs'
 import { verifyPackDirectory } from './verify-pack-directory.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
-const PUBLIC_PACKAGES = ['@yakit-libs/yakit-ui', '@yakit-libs/yakit-ui-icons']
 
 function requiredEnvironment(name) {
   const value = process.env[name]
@@ -42,116 +43,52 @@ async function readArtifactMetadata(repository, artifactId, token) {
   return artifact
 }
 
-async function resolveDistTag(version, sourceRef) {
-  if (sourceRef === 'refs/heads/main') {
-    if (version.includes('-')) throw new Error('main may only release a stable package version')
-    return 'latest'
-  }
-  const prefix = 'refs/heads/pre/'
-  if (!sourceRef.startsWith(prefix)) throw new Error(`unsupported release ref: ${sourceRef}`)
-  const branchTag = sourceRef.slice(prefix.length)
-  if (!/^[a-z0-9][a-z0-9-]*$/i.test(branchTag)) throw new Error('invalid prerelease branch tag')
-  const preState = JSON.parse(await readFile(path.join(root, '.changeset/pre.json'), 'utf8'))
-  if (preState.mode !== 'pre' || preState.tag !== branchTag) {
-    throw new Error('Changesets prerelease state does not match the release branch')
-  }
-  if (!new RegExp(`-${branchTag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.\\d+$`).test(version)) {
-    throw new Error(`package version ${version} does not match prerelease tag ${branchTag}`)
-  }
-  return branchTag
-}
-
-async function resolveCompatibilityBaseline(packageName, distTag) {
-  const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(packageName)}`, {
-    headers: { accept: 'application/json' },
-  })
-  if (!response.ok)
-    throw new Error(`counterpart baseline lookup for ${packageName} failed with HTTP ${response.status}`)
-  const metadata = await response.json()
-  const version = metadata['dist-tags']?.[distTag]
-  if (!version)
-    throw new Error(`counterpart baseline ${packageName} has no ${distTag} dist-tag; no implicit fallback is allowed`)
-  const published = metadata.versions?.[version]
-  const resolved = published?.dist?.tarball
-  const integrity = published?.dist?.integrity
-  if (!resolved || !integrity)
-    throw new Error(`counterpart baseline ${packageName}@${version} has incomplete registry identity`)
-  const tarball = await fetch(resolved)
-  if (!tarball.ok) throw new Error(`counterpart baseline download failed with HTTP ${tarball.status}`)
-  const bytes = Buffer.from(await tarball.arrayBuffer())
-  const sha256 = createHash('sha256').update(bytes).digest('hex')
-  const filename = `baseline-${packageName.split('/').at(-1)}-${version}.tgz`
-  return {
-    bytes,
-    identity: {
-      package: packageName,
-      version,
-      distTag,
-      resolved,
-      integrity,
-      sha256,
-      filename,
-      packedBytes: bytes.length,
-      cacheKey: `${packageName}@${version}:${sha256}`,
-    },
-  }
-}
-
 const packDirectory = path.resolve(requiredEnvironment('PACK_DIRECTORY'))
 const packArtifactId = requiredEnvironment('PACK_ARTIFACT_ID')
 const repository = requiredEnvironment('GITHUB_REPOSITORY')
-const workflowCommitSha = requiredEnvironment('GITHUB_SHA')
+const workflowCommitSha = process.env.RELEASE_SOURCE_SHA || requiredEnvironment('GITHUB_SHA')
 const runId = requiredEnvironment('GITHUB_RUN_ID')
 const runAttempt = requiredEnvironment('GITHUB_RUN_ATTEMPT')
 const sourceRef = requiredEnvironment('GITHUB_REF')
+if (sourceRef !== 'refs/heads/main') throw new Error(`unsupported release ref: ${sourceRef}`)
 const githubToken = requiredEnvironment('GITHUB_TOKEN')
 
 const packDirectoryResult = await verifyPackDirectory({
   directory: packDirectory,
 })
-const packageManifests = new Map(
-  packDirectoryResult.packages.map((item) => [
-    item.package,
-    JSON.parse(
-      execFileSync('tar', ['-xOzf', item.tarball, 'package/package.json'], {
-        encoding: 'utf8',
-      }),
-    ),
-  ]),
-)
+const impactOutputPath = path.resolve(requiredEnvironment('RELEASE_IMPACT_OUTPUT'))
+const releaseSet = packDirectoryResult.packages.map((item) => item.package)
+const compatibilityBaselineDownloads = []
+if (releaseSet.length === 1) {
+  const baseline =
+    releaseSet[0] === UI
+      ? await readIconsBaseline(path.dirname(impactOutputPath))
+      : await resolveCompatibilityBaseline(UI, 'latest')
+  compatibilityBaselineDownloads.push(baseline)
+}
 for (const item of packDirectoryResult.packages) {
-  const packageManifest = packageManifests.get(item.package)
+  const packageManifest = JSON.parse(
+    execFileSync('tar', ['-xOzf', item.tarball, 'package/package.json'], { encoding: 'utf8' }),
+  )
   if (packageManifest.name !== item.package || packageManifest.private === true)
     throw new Error(`Changesets artifact contains an invalid public package ${item.package}`)
-  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(packageManifest.version ?? ''))
-    throw new Error(`Changesets artifact contains an invalid version for ${item.package}`)
+  if (item.package === UI) {
+    const iconsVersion =
+      compatibilityBaselineDownloads[0]?.identity.version ??
+      JSON.parse(await readFile(path.join(root, 'packages/yakit-ui-icons/package.json'), 'utf8')).version
+    if (packageManifest.dependencies?.[ICONS] !== iconsVersion)
+      throw new Error(`UI tarball must depend on ${ICONS}@${iconsVersion}`)
+  }
+  if (!stableVersion.test(packageManifest.version))
+    throw new Error(`Changesets artifact requires a stable version for ${item.package}`)
 }
 
 const artifact = await readArtifactMetadata(repository, packArtifactId, githubToken)
 if (artifact.workflow_run?.id && String(artifact.workflow_run.id) !== runId) {
   throw new Error('Changesets pack artifact belongs to a different workflow run')
 }
-const distTags = Object.fromEntries(
-  await Promise.all(
-    packDirectoryResult.packages.map(async (item) => [
-      item.package,
-      await resolveDistTag(packageManifests.get(item.package).version, sourceRef),
-    ]),
-  ),
-)
-const releaseSet = packDirectoryResult.packages.map((item) => item.package)
-const impactOutputPath = path.resolve(requiredEnvironment('RELEASE_IMPACT_OUTPUT'))
 const impactResult = JSON.parse(await readFile(impactOutputPath, 'utf8'))
 const impactProbeSet = impactProbesForRelease(impactResult, releaseSet)
-const compatibilityBaselineDownloads =
-  releaseSet.length === 1
-    ? [
-        await resolveCompatibilityBaseline(
-          PUBLIC_PACKAGES.find((name) => !releaseSet.includes(name)),
-          distTags[releaseSet[0]],
-        ),
-      ]
-    : []
 const compatibilityBaselineSet = compatibilityBaselineDownloads.map((item) => item.identity)
 const manifest = await createVerificationManifest({
   repository,
@@ -169,7 +106,7 @@ const manifest = await createVerificationManifest({
     package: item.package,
     version: item.version,
     tarballPath: item.tarball,
-    distTag: distTags[item.package],
+    distTag: 'latest',
     unpackedBytes: item.unpackedBytes,
     fileCount: item.fileCount,
   })),

@@ -69,12 +69,13 @@ const componentToken = (variant: TreeVariant, showLine: boolean): YakitTreeToken
 }
 
 /** 当前皮肤的默认 token 在前，`YakitTree` 里写出的项覆盖同名默认值。 */
-export const createTreeTheme = (variant: TreeVariant, showLine: boolean, overrides?: YakitTreeToken): ThemeConfig => ({
-  token: aliasToken,
-  components: {
-    Tree: {
-      ...componentToken(variant, showLine),
-      ...defined(overrides),
+export const createTreeTheme = (variant: TreeVariant, showLine: boolean, overrides?: YakitTreeToken) =>
+  ({
+    token: aliasToken,
+    components: {
+      Tree: {
+        ...componentToken(variant, showLine),
+        ...defined(overrides),
+      },
     },
-  },
-})
+  }) satisfies ThemeConfig

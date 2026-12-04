@@ -20,10 +20,9 @@ export function documentationPlan(manifest) {
   const pair = [packages.get(UI), packages.get(ICONS)]
   if (packages.size !== 2 || pair.some((item) => !item || !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(item.version)))
     throw new Error('Expected an exact UI and icons version pair')
-  const tags = pair.filter((item) => item.released).map((item) => `${item.name}@${item.version}`)
-  if (!tags.length) throw new Error('Empty documentation release')
+  if (!manifest.releases.length) throw new Error('Empty documentation release')
   const filename = `storybook-ui-${pair[0].version}-icons-${pair[1].version}.zip`
-  return { pair, tags, filename }
+  return { pair, filename }
 }
 
 export async function checkedFile(directory, filename, sha256) {

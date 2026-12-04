@@ -1,16 +1,7 @@
-#!/usr/bin/env node
-
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import process from 'node:process'
-
-function requiredEnvironment(name) {
-  const value = process.env[name]
-  if (!value) throw new Error(`${name} is required`)
-  return value
-}
 
 async function defaultRequest(repository, artifact, token) {
   return fetch(`https://api.github.com/repos/${repository}/actions/artifacts/${encodeURIComponent(artifact.id)}/zip`, {
@@ -75,22 +66,4 @@ export async function downloadPublicationArtifacts({
     await extract(bytes, artifact, outputRoot)
   }
   return { downloaded: inventory.artifacts.map((artifact) => artifact.id) }
-}
-
-const invokedDirectly =
-  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)
-
-if (invokedDirectly) {
-  const inventoryPath = path.resolve(process.argv[2] ?? '')
-  const outputRoot = path.resolve(process.argv[3] ?? '')
-  if (!process.argv[2] || !process.argv[3])
-    throw new Error('Usage: download-publication-artifacts.mjs <inventory-json> <output-root>')
-  const inventory = JSON.parse(await readFile(inventoryPath, 'utf8'))
-  const result = await downloadPublicationArtifacts({
-    inventory,
-    outputRoot,
-    repository: requiredEnvironment('GITHUB_REPOSITORY'),
-    token: requiredEnvironment('GITHUB_TOKEN'),
-  })
-  console.log(JSON.stringify(result, null, 2))
 }

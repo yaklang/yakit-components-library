@@ -1,0 +1,16 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -272,6 +272,12 @@ function assembleReleasePlan(changesets, packages, config, preState, snapshot) {
+ 	const preInfo = getPreInfo(packagesByName, config, preState);
+ 	const releases = flattenReleases(relevantChangesets, packagesByName, config);
+ 	const dependencyGraph = getDependentsGraph(packages, { bumpVersionsWithWorkspaceProtocolOnly: config.bumpVersionsWithWorkspaceProtocolOnly });
++	// UI adopts the workspace icons version when its own tarball is packed.
++	// An icons release alone must not create a UI release.
++	const icons = "@yakit-libs/yakit-ui-icons";
++	const ui = "@yakit-libs/yakit-ui";
++	if (dependencyGraph.has(icons) && (releases.get(ui)?.type ?? "none") === "none")
++		dependencyGraph.set(icons, dependencyGraph.get(icons).filter((name) => name !== ui));
+ 	let releasesValidated = false;
+ 	while (releasesValidated === false) {
+ 		const dependentAdded = determineDependents({

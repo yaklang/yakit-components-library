@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { allocate } from '../../scripts/release/batch-route.mjs'
+import { ICONS, UI, selectArtifact } from '../../scripts/release/batch-state.mjs'
+import { addToChangelog, batchVersion, splitNote } from '../../scripts/release/manage-batch-pr.mjs'
+import { confirm, outcome, sendOnce } from '../../scripts/release/send-batch-package.mjs'
+import { attach, packageNotes } from '../../scripts/release/finish-batch-release.mjs'
+import { extractWorkflowJobs } from './helpers/release-contracts.mjs'
+
+const note = { id: 'button', summary: '修复按钮', releases: [{ name: UI, type: 'patch' }] }
+const changed = '.changeset/button.md'
+const pending = (name, phase, scope = [name]) => ({
+  name,
+  state: { phase, run: '99', source: 'abc' },
+  batch: { scope: scope.map((name) => ({ name })) },
+})
+test('only this merge’s effective changeset starts a normal PR', () => {
+  assert.deepEqual(allocate({ notes: [note], files: ['docs/help.md'], pending: [] }), [])
+  assert.deepEqual(allocate({ notes: [note], files: [changed], pending: [] })[0].names, [UI])
+})
+test('pre-npm build failure keeps original version and admits a new package', () => {
+  const [repair, regular] = allocate({ notes: [note], files: [changed], pending: [pending(ICONS, 'building')] })
+  assert.deepEqual(repair.frozen, [ICONS])
+  assert.deepEqual(repair.names, [ICONS, UI])
+  assert.deepEqual(regular.names, [])
+})
+test('a manual or stale refresh can recover a consumed batch without a new note', () => {
+  const stale = pending(UI, 'stale')
+  const [replacement] = allocate({ notes: [], files: [], pending: [stale], refresh: true })
+  assert.equal(replacement.replacement, true)
+  assert.equal(replacement.run, '99')
+  assert.deepEqual(replacement.names, [UI])
+  assert.equal(batchVersion('0.2.9', '0.3.0', ['minor', 'patch']), '0.3.0')
+  assert.equal(batchVersion('0.2.9', '0.2.10', ['minor']), '0.3.0')
+  assert.equal(batchVersion('0.2.9', '0.3.0', ['major', 'minor']), '1.0.0')
+  assert.equal(batchVersion('0.2.9', '1.0.0', ['major']), '1.0.0')
+})
+
+test('changes for a previously published companion stay in a separate release PR', () => {
+  const stale = pending(UI, 'stale')
+  stale.batch.companions = { [ICONS]: '0.3.5' }
+  const iconsNote = { ...note, releases: [{ name: ICONS, type: 'minor' }] }
+  const [repair, regular] = allocate({ notes: [iconsNote], files: [], pending: [stale], refresh: true })
+  assert.deepEqual(repair.names, [UI])
+  assert.deepEqual(regular.names, [ICONS])
+})
+
+test('tooling-only repair is reviewed after build failure, sending tools use manual recovery', () => {
+  const run = (file) => allocate({ notes: [], files: [file], pending: [pending(UI, 'building')] })
+  assert.equal(run('scripts/release/verify-tarball-consumer.mjs')[0].kind, 'recovery')
+  assert.deepEqual(run('scripts/release/send-batch-package.mjs'), [])
+})
+test('unreleased Icons source only refreshes a recovery PR that includes Icons', () => {
+  const files = ['packages/yakit-ui-icons/src/outline/index.tsx']
+  const ui = pending(UI, 'building')
+  assert.deepEqual(allocate({ files, notes: [], pending: [ui] }), [])
+  const iconsNote = { ...note, releases: [{ name: ICONS, type: 'patch' }] }
+  assert.deepEqual(allocate({ files, notes: [iconsNote], pending: [ui] })[0].names, [ICONS, UI])
+  assert.deepEqual(allocate({ files, notes: [], pending: [pending(ICONS, 'building'), ui] })[0].names, [ICONS, UI])
+})
+
+test('partial release splits a shared changeset across repair and normal PRs', () => {
+  const shared = { ...note, releases: [...note.releases, { name: ICONS, type: 'minor' }] }
+  const [repair, regular] = allocate({
+    notes: [shared],
+    files: [changed],
+    pending: [pending(UI, 'rejected', [ICONS, UI])],
+  })
+  assert.deepEqual(repair.names, [UI])
+  assert.deepEqual(regular.names, [ICONS])
+  assert.deepEqual(splitNote(shared, repair).remaining, [shared.releases[1]])
+  assert.deepEqual(splitNote(shared, regular).remaining, [shared.releases[0]])
+  const changelog = addToChangelog('## 0.3.0\n\noriginal\n\n## 0.2.9\n', '0.3.0', [note.summary])
+  assert.match(changelog, /## 0\.3\.0[\s\S]*修复按钮[\s\S]*## 0\.2\.9/)
+})
+test('uncertain send cannot be folded into a different tarball', () => {
+  assert.throws(() => allocate({ notes: [note], files: [changed], pending: [pending(UI, 'sending')] }), /核对/)
+})
+test('exit zero succeeds even before npm metadata is visible; timeouts and conflicts require reconciliation', async () => {
+  assert.equal(outcome({ status: 0 }), 'published')
+  for (const stderr of [
+    'npm error code ECONNRESET',
+    'npm error code E403\ncannot publish over previously published version',
+  ])
+    assert.equal(outcome({ status: 1, stderr }), 'sending')
+  assert.equal(outcome({ status: 1, stderr: 'npm error code E401' }), 'rejected')
+  const entry = { name: UI, version: '0.3.0', tarball: { integrity: 'sha512-abc' } }
+  await assert.rejects(
+    confirm(entry, { fetcher: async () => new Response(null, { status: 404 }), attempts: 1 }),
+    /未知/,
+  )
+  await assert.rejects(
+    confirm(entry, { fetcher: async () => Response.json({ ...entry, dist: { integrity: 'other' } }), attempts: 1 }),
+    /不一致/,
+  )
+  await confirm(entry, { fetcher: async () => Response.json({ ...entry, dist: entry.tarball }), attempts: 1 })
+})
+test('artifact selection checks run, expiry and ambiguity', () => {
+  const artifact = { id: 1, name: 'yakit-ui-verification-99-1', digest: 'sha256:' + 'a'.repeat(64) }
+  assert.equal(selectArtifact([artifact], '99').id, 1)
+  assert.throws(() => selectArtifact([artifact, { ...artifact, id: 2 }], '99'), /多个/)
+  assert.throws(() => selectArtifact([{ ...artifact, expired: true }], '99', '1'), /过期/)
+  assert.throws(() => selectArtifact([artifact], '98', '1'), /未生成/)
+})
+test('release body deduplicates PRs from the package-specific list', () => {
+  const pr = { number: 77, title: 'Icons fix' }
+  const notes = packageNotes({ notes: 'icons changes', prs: [pr, pr] })
+  assert.equal(notes.match(/#77/g).length, 1)
+})
+test('only the two ordered send jobs receive npm authority and both require verified files', () => {
+  const wf = readFileSync(new URL('../../.github/workflows/publish.yml', import.meta.url), 'utf8')
+  const jobs = extractWorkflowJobs(wf)
+  assert.deepEqual(
+    [...jobs.keys()],
+    [
+      'route',
+      'manage-pr',
+      'prepare-release',
+      'build-and-test',
+      'verify-artifacts',
+      'publish-icons',
+      'publish-ui',
+      'release-icons',
+      'release-ui',
+      'summary',
+    ],
+  )
+  assert.doesNotMatch(wf, /^  push:|head\.sha|post-publish-smoke|wait-for-publication/m)
+  assert.match(jobs.get('route'), /pull_request\.merged == true/)
+  for (const [key, body] of jobs) {
+    assert.equal(/id-token: write/.test(body), key.startsWith('publish-'))
+    if (key.startsWith('publish-')) {
+      for (const pattern of [
+        /environment: npm-release/,
+        /NPM_TRUSTED_PUBLISHING_ENABLED/,
+        /needs.verify-artifacts.result == 'success'/,
+        /download-batch.mjs/,
+        /contents: read/,
+      ])
+        assert.match(body, pattern)
+      assert.doesNotMatch(body, /contents: write|pnpm install|run build/)
+    }
+  }
+  assert.match(jobs.get('publish-ui'), /needs.publish-icons.result == 'success'/)
+  assert.doesNotMatch(jobs.get('release-icons'), /needs.publish-ui/)
+  assert.match(jobs.get('summary'), /always\(\)/)
+})
+
+test('a durable send survives network interruption without a second publish request', async () => {
+  let phase = 'building',
+    calls = 0,
+    queries = 0
+  const entry = { identity: 'icons@0.3.4' }
+  const services = {
+    persist: (next) => {
+      phase = next
+    },
+    publish: () => {
+      calls++
+      return { status: null, signal: 'SIGTERM' }
+    },
+    reconcile: async () => {
+      queries++
+      throw Error('unknown')
+    },
+  }
+  await assert.rejects(sendOnce(entry, phase, services), /unknown/)
+  assert.equal(phase, 'sending')
+  await sendOnce(entry, phase, {
+    ...services,
+    reconcile: async () => {
+      queries++
+    },
+  })
+  await sendOnce(entry, phase, services)
+  assert.deepEqual([phase, calls, queries], ['published', 1, 2])
+})
+test('exit zero reaches metadata without polling and a rejected sibling can retry independently', async () => {
+  const states = {},
+    events = []
+  const send = (name, status) =>
+    sendOnce({ identity: name }, states[name] || 'building', {
+      persist: (phase) => {
+        states[name] = phase
+        events.push(name + ' ' + phase)
+      },
+      publish: () => {
+        events.push(name + ' npm')
+        return { status, stderr: status ? 'npm error code E403' : '' }
+      },
+      reconcile: () => assert.fail('unexpected registry query'),
+    })
+  await send('icons', 0)
+  await assert.rejects(send('ui', 1), /明确拒绝/)
+  await send('icons', 0)
+  await send('ui', 0)
+  assert.deepEqual(
+    events.filter((x) => x.endsWith(' npm')),
+    ['icons npm', 'ui npm', 'ui npm'],
+  )
+  assert.deepEqual(states, { icons: 'published', ui: 'published' })
+})
+test('both release Assets converge on the repaired ZIP and an old rerun cannot overwrite it', async () => {
+  const old = 'a'.repeat(40),
+    fixed = 'b'.repeat(40),
+    filename = 'storybook-ui-0.3.0-icons-0.3.5.zip'
+  const releases = new Map([
+    ['icons', []],
+    ['ui', []],
+  ])
+  const service = {
+    get: (tag) => releases.get(tag),
+    upload: (tag, digest, source) =>
+      releases.set(tag, [{ name: filename, digest: 'sha256:' + digest, label: 'yakit-docs:' + source }]),
+    remove: () => assert.fail('unrelated asset was touched'),
+    ancestor: (a, b) => a === old && b === fixed,
+  }
+  const upload = (tag, source, digest) => attach(tag, digest, { filename, sha256: digest }, source, service)
+  await upload('icons', old, 'original')
+  await upload('ui', fixed, 'final')
+  await upload('icons', fixed, 'final')
+  await upload('icons', old, 'original')
+  assert.deepEqual(releases.get('icons'), releases.get('ui'))
+  assert.equal(releases.get('ui')[0].digest, 'sha256:final')
+})

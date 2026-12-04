@@ -16,7 +16,7 @@ const tarballPaths = Object.fromEntries(
 await validateVerificationManifest(manifest, {
   evidenceDirectory: verifiedDirectory,
   repository: process.env.GITHUB_REPOSITORY,
-  workflowCommitSha: process.env.GITHUB_SHA,
+  workflowCommitSha: process.env.RELEASE_SOURCE_SHA || process.env.GITHUB_SHA,
   runId: process.env.GITHUB_RUN_ID,
   sourceRef: process.env.GITHUB_REF,
   packArtifactId: process.env.PACK_ARTIFACT_ID,

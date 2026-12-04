@@ -46,7 +46,7 @@ pnpm release:dry-run                                # 发布全链路演练（�
 
 ## 离线组件文档
 
-从对应的 [GitHub Release](https://github.com/yaklang/yakit-components-library/releases) 下载 Storybook ZIP。文件名标有 UI 和图标版本；双包同发时，图标 Release 提供同一附件的链接。解压后在该目录运行 `node serve.mjs --open`。
+从对应的 [GitHub Release](https://github.com/yaklang/yakit-components-library/releases) 下载 Storybook ZIP。文件名标有 UI 和图标版本。双包同批发布时，两个 Release 的 **Assets** 各附一份内容相同的 ZIP，可从任意一边直接下载。解压后在该目录运行 `node serve.mjs --open`。
 
 ## 发布
 

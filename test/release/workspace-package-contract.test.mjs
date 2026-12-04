@@ -223,28 +223,16 @@ test('icon consumers install icons separately and declare color for direct theme
 
 test("component consumers install only the package's current runtime contract", () => {
   const readme = readFileSync(join(root, 'packages/yakit-ui/README.md'), 'utf8')
-  const consumerVerifiers = [
-    readFileSync(join(root, 'scripts/release/verify-tarball-consumer.mjs'), 'utf8'),
-    readFileSync(join(root, 'scripts/release/post-publish-smoke.mjs'), 'utf8'),
-  ]
-  const removedInstallArguments = ['@ant-design/' + 'cssinjs@']
+  const verifier = readFileSync(join(root, 'scripts/release/verify-tarball-consumer.mjs'), 'utf8')
+  const removed = '@ant-design/' + 'cssinjs@'
 
   assert.match(readme, /pnpm add @yakit-libs\/yakit-ui react react-dom/)
-  for (const removed of removedInstallArguments) {
-    assert.equal(readme.includes(removed), false)
-    for (const verifier of consumerVerifiers) {
-      assert.ok(
-        !['"', "'"].some((quote) => verifier.includes(quote + removed)),
-        `${removed} must not be an npm install argument`,
-      )
-    }
-  }
-  for (const verifier of consumerVerifiers) {
-    assert.match(verifier, /skipLibCheck: false/)
-    assert.doesNotMatch(verifier, /skipLibCheck: true/)
-  }
-  assert.match(consumerVerifiers[0], /react-dom\/server/)
-  assert.match(consumerVerifiers[0], /ssr: ['"]passed['"]/)
+  assert.equal(readme.includes(removed), false)
+  assert.ok(!['"', "'"].some((quote) => verifier.includes(quote + removed)), 'obsolete npm install argument')
+  assert.match(verifier, /skipLibCheck: false/)
+  assert.doesNotMatch(verifier, /skipLibCheck: true/)
+  assert.match(verifier, /react-dom\/server/)
+  assert.match(verifier, /ssr: ['"]passed['"]/)
 })
 
 test('published-output scanner rejects removed runtime imports and resolutions', () => {
@@ -319,6 +307,7 @@ test('pre-build types use source fixtures while built package contracts verify p
     '../../src/vite-env.d.ts',
     'input-public.test.tsx',
     'tree-public.test.tsx',
+    'select-tree-compatibility.test.ts',
     'spin-public.test.tsx',
     'radio-public.test.tsx',
     'copy-text-public.test.tsx',

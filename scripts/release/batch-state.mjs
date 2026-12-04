@@ -1,0 +1,216 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { appendFileSync, readFileSync } from 'node:fs'
+import { ICONS, UI } from './storybook-release.mjs'
+import { stableVersion } from './stable-version.mjs'
+
+export { ICONS, UI }
+export const names = [ICONS, UI]
+export const branches = { version: 'changeset-release/main', recovery: 'changeset-recovery/main' }
+export const managedBranch = (kind, run) => (kind === 'recovery' ? branches.recovery + '-' + run : branches.version)
+export const isManagedBranch = (branch) => branch === branches.version || /^changeset-recovery\/main-\d+$/.test(branch)
+export const planFile = '.changeset/release-batch.json'
+export const scopeFile = '.changeset/release-plan.json'
+export const env = process.env
+export const read = (file) => JSON.parse(readFileSync(file, 'utf8'))
+export const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim()
+export const lines = (s) => s.split('\n').filter(Boolean)
+export const out = (key, value) =>
+  appendFileSync(env.GITHUB_OUTPUT, key + '=' + (typeof value === 'string' ? value : JSON.stringify(value)) + '\n')
+export const directory = (name) => 'packages/' + name.split('/')[1]
+export const manifestAt = (ref, name) => JSON.parse(git('show', ref + ':' + directory(name) + '/package.json'))
+export const runLink = (id) => env.GITHUB_SERVER_URL + '/' + env.GITHUB_REPOSITORY + '/actions/runs/' + id
+export function ancestor(older, newer) {
+  const result = spawnSync('git', ['merge-base', '--is-ancestor', older, newer])
+  if (![0, 1].includes(result.status)) throw Error('Cannot compare release revisions')
+  return result.status === 0
+}
+export function tagCommit(name, version) {
+  const result = spawnSync(
+    'git',
+    ['rev-parse', '--verify', '--quiet', 'refs/tags/' + name + '@' + version + '^{commit}'],
+    { encoding: 'utf8' },
+  )
+  if (result.status === 1) return null
+  if (result.status !== 0) throw Error('Cannot read release tags')
+  return result.stdout.trim()
+}
+export function anchor(ref, name, version) {
+  if (!names.includes(name) || !stableVersion.test(version) || manifestAt(ref, name).version !== version)
+    throw Error('Unexpected package version at ' + ref + ' for ' + name + '@' + version)
+  const file = directory(name) + '/package.json'
+  // Ignore formatting-only edits and identify the merge which actually changed the version.
+  const history = lines(git('log', '--first-parent', '--format=%H', ref, '--', file))
+  for (const sha of history) {
+    if (
+      !git('rev-list', '--parents', '-1', sha).includes(' ') ||
+      !git('ls-tree', sha + '^1', '--', file) ||
+      manifestAt(sha + '^1', name).version !== version
+    )
+      return sha
+  }
+  throw Error('Cannot locate version commit for ' + name + '@' + version)
+}
+export function api(endpoint, body, { pages = false } = {}) {
+  const args = ['api', 'repos/' + env.GITHUB_REPOSITORY + '/' + endpoint]
+  if (pages) args.push('--paginate', '--slurp')
+  if (body) args.push('--method', 'POST', '--input', '-')
+  return JSON.parse(
+    execFileSync('gh', args, { encoding: 'utf8', input: body && JSON.stringify(body), maxBuffer: 32 * 1024 * 1024 }),
+  )
+}
+const context = (name, version) => 'yakit-publish/' + name.split('/')[1] + '@' + version
+export function record(ref, name, version) {
+  const sha = anchor(ref, name, version)
+  const row = api('commits/' + sha + '/statuses?per_page=100', null, { pages: true })
+    .flat()
+    .find((s) => s.context === context(name, version) && s.creator?.login === 'github-actions[bot]')
+  if (!row) return null
+  const [phase, run, artifact, source] = row.description.split(' ')
+  if (
+    !['stale', 'building', 'sending', 'rejected', 'published'].includes(phase) ||
+    !/^\d+$/.test(run) ||
+    !/^\d+$/.test(artifact) ||
+    !/^[0-9a-f]{40}$/.test(source)
+  )
+    throw Error('Invalid publication record at ' + row.target_url)
+  return { phase, run, artifact, source }
+}
+// Historical push workflows predate per-version status records. Only a run that actually
+// entered packing/publishing is a formal predecessor; version-PR and unrelated jobs do not count.
+export function legacyRun(ref, name, version) {
+  const sha = anchor(ref, name, version)
+  const runs = api(
+    'actions/workflows/publish.yml/runs?branch=main&event=push&head_sha=' + sha + '&per_page=100',
+    null,
+    { pages: true },
+  ).flatMap((p) => p.workflow_runs)
+  for (const run of runs) {
+    const jobs = api('actions/runs/' + run.id + '/jobs?filter=all&per_page=100', null, { pages: true }).flatMap(
+      (p) => p.jobs,
+    )
+    if (jobs.some((j) => ['build-and-pack', 'verify-pack', 'publish'].includes(j.name) && j.conclusion !== 'skipped'))
+      return { phase: 'sending', source: sha, run: String(run.id), artifact: '0' }
+  }
+  return null
+}
+export function save(ref, name, version, phase, run, artifact = '0') {
+  const sha = anchor(ref, name, version)
+  api('statuses/' + sha, {
+    state: phase === 'published' ? 'success' : phase === 'rejected' ? 'failure' : 'pending',
+    context: context(name, version),
+    description: [phase, run, artifact, ref].join(' '),
+    target_url: runLink(run),
+  })
+}
+export function checkSupersededVersion(batch, name, target) {
+  if (!batch?.source) return
+  const original = JSON.parse(git('show', batch.source + ':' + planFile)).scope.find((p) => p.name === name)
+  if (!original || original.version === target) return
+  const state = record(batch.source, name, original.version)
+  if (
+    tagCommit(name, original.version) ||
+    !state ||
+    state.source !== batch.source ||
+    !['building', 'stale', 'rejected'].includes(state.phase)
+  ) {
+    throw Error('无法确认旧目标版本仍未发布：' + name + '@' + original.version)
+  }
+}
+export function trustedPR(pr) {
+  return (
+    pr.merged &&
+    pr.base.ref === 'main' &&
+    pr.head.repo?.full_name === env.GITHUB_REPOSITORY &&
+    pr.user.login === 'github-actions[bot]' &&
+    isManagedBranch(pr.head.ref)
+  )
+}
+export function functional(file, name) {
+  return (
+    !/(?:^|\/)(?:vitest|playwright|eslint|prettier)\.config\./.test(file) &&
+    file.startsWith(directory(name) + '/') &&
+    !/(^|\/)(__tests__|tests?|scripts)\/|(?:\.test|\.spec)\.|\/(?:CHANGELOG|README)\.md$/.test(file)
+  )
+}
+export function affects(file, name) {
+  if (file.startsWith(directory(name) + '/')) return true
+  return /^(?:storybook\/|test\/(?:auto-import|icons|release)\/|scripts\/icons\/|patches\/|scripts\/(?:build|ci)\/|scripts\/release\/(?:build|verify|prepare-verification|record-verification|release-impact|impact-probes|verification-manifest|compatibility-baseline|storybook-release)|(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig[^/]*\.json)$)/.test(
+    file,
+  )
+}
+export function checkScope(scope, ref) {
+  if (
+    !Array.isArray(scope) ||
+    !scope.length ||
+    scope.length > names.length ||
+    new Set(scope.map((x) => x.name)).size !== scope.length
+  )
+    throw Error('Invalid release scope')
+  for (const { name, version } of scope) anchor(ref, name, version)
+}
+export function selectArtifact(artifacts, run, id) {
+  const candidates = artifacts.filter(
+    (a) => new RegExp('^yakit-ui-verification-' + run + '(?:-[0-9]+)?$').test(a.name) && (!id || String(a.id) === id),
+  )
+  const live = candidates.filter((a) => !a.expired)
+  if (live.length !== 1)
+    throw Error(
+      live.length
+        ? '多个验证产物，请填写 verification_artifact_id: ' + live.map((a) => a.id).join(', ')
+        : candidates.length
+          ? '验证产物已过期'
+          : '验证产物未生成或已删除',
+    )
+  if (!/^sha256:[0-9a-f]{64}$/.test(live[0].digest)) throw Error('Missing artifact digest')
+  return live[0]
+}
+
+// Walk first-parent merges so a later changeset-only PR also picks up the original code PR.
+export function sourcePRs(name, base, head, previous = []) {
+  const result = new Map(previous.map((p) => [p.number, p]))
+  const commits = lines(git('rev-list', '--first-parent', '--reverse', ...(base ? [base + '..' + head] : [head])))
+  for (const sha of commits) {
+    const files = git('rev-list', '--parents', '-1', sha).includes(' ')
+      ? lines(git('diff', '--name-only', sha + '^1', sha))
+      : lines(git('ls-tree', '-r', '--name-only', sha))
+    if (!files.some((f) => functional(f, name)) || files.includes(planFile)) continue
+    for (const pr of api('commits/' + sha + '/pulls?per_page=100', null, { pages: true }).flat()) {
+      if (pr.base.ref === 'main' && pr.merged_at && pr.merge_commit_sha === sha && !isManagedBranch(pr.head.ref))
+        result.set(pr.number, { number: pr.number, title: pr.title })
+    }
+  }
+  return [...result.values()]
+}
+
+export function changedBuildJobs(base, head, files) {
+  const file = '.github/workflows/publish.yml'
+  if (!files.includes(file)) return false
+  const jobsAt = (ref) =>
+    git('ls-tree', ref, '--', file)
+      ? git('show', ref + ':' + file)
+          .split(/(?=^  [a-z][\w-]*:\s*$)/m)
+          .filter((section) => /^  (?:build-and-test|verify-artifacts|build-and-pack|verify-pack):/m.test(section))
+          .join('')
+      : ''
+  return jobsAt(base) !== jobsAt(head)
+}
+export function isBatchStale(batch, parent) {
+  if (!ancestor(batch.base, parent)) throw Error('批次基线不在 main 历史中')
+  const drift = lines(git('diff', '--name-only', batch.base, parent))
+  return (
+    (batch.kind === 'recovery' && changedBuildJobs(batch.base, parent, drift)) ||
+    drift.some(
+      (f) =>
+        f === scopeFile ||
+        f === planFile ||
+        f === '.changeset/config.json' ||
+        (/^\.changeset\/(?!README\.md$)[^/]+\.md$/.test(f) &&
+          [batch.base, parent].some(
+            (rev) =>
+              git('ls-tree', rev, '--', f) &&
+              /^---\s*\n[\s\S]*?:\s*['"]?(?:patch|minor|major)\b/m.test(git('show', rev + ':' + f)),
+          )) ||
+        (batch.kind === 'recovery' && batch.scope.some((p) => affects(f, p.name))),
+    )
+  )
+}

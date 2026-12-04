@@ -90,7 +90,7 @@ Agent 使用 `.agents/skills/sync-icon-sources/SKILL.md`。先通过 fileKey + n
 
 ## CI 和平台
 
-PR 按改动模块检查；图标模块检查当前全量图标。合并到 main 不再启动普通质量 CI，发布工作流仍独立判断版本准备和发布。pre/\*\* 推送保留现有触发。
+PR 按改动模块检查；图标模块检查当前全量图标。合并到 main 不再启动普通质量 CI，发布工作流仍独立判断版本准备和发布。
 
 脚本、依赖或构建配置变化时，验证 Windows、Linux、macOS；普通 SVG 更新不重复跑三个平台。脚本通过 Node.js 处理文件和启动工具，不依赖 macOS 路径或 Unix shell。浏览器使用当前可用的 Playwright 环境，不比较历史系统或浏览器哈希。
 

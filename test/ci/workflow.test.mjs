@@ -4,12 +4,11 @@ import test from 'node:test'
 import { extractWorkflowJobs } from '../release/helpers/release-contracts.mjs'
 const read = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8')
 
-test('PRs and prerelease pushes run CI, main pushes only enter publication', () => {
+test('PRs run CI and only merged main PRs enter automatic publication', () => {
   const ci = read('ci.yml').split('permissions:')[0]
   assert.match(ci, /pull_request:/)
-  assert.match(ci, /pre\/\*\*/)
-  assert.doesNotMatch(ci, /- main/)
-  assert.match(read('publish.yml').split('permissions:')[0], /- main/)
+  assert.doesNotMatch(ci, /push:/)
+  assert.match(read('publish.yml'), /pull_request_target:\s*branches: \[main\]\s*types: \[closed\]/)
 })
 test('platform jobs cover Windows and macOS; Linux checks are reused', () => {
   const jobs = extractWorkflowJobs(read('ci.yml'))

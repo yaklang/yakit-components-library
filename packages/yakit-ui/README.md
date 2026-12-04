@@ -33,7 +33,7 @@ export function Example() {
 node serve.mjs --open
 ```
 
-默认地址是 `http://127.0.0.1:6006/`。运行 `node serve.mjs --help` 查看端口等选项。双包同批发布时，图标 Release 链接到 UI Release 的同一附件。
+默认地址是 `http://127.0.0.1:6006/`。运行 `node serve.mjs --help` 查看端口等选项。双包同批发布时，UI 和 Icons 两个 Release 的 **Assets** 都附有同一份 ZIP，可从任意一边直接下载。
 
 ## 仓库开发
 

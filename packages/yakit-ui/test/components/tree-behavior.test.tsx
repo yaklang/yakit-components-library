@@ -237,7 +237,7 @@ describe('Tree behavior', () => {
     const title = container.querySelector('.yakit-tree-file-title')
     if (!title) throw new Error('expected file title')
 
-    await userEvent.click(title, { modifiers: ['Control'] })
+    await userEvent.click(title, { modifiers: ['ControlOrMeta'] })
     expect(onSelect).toHaveBeenCalledWith(['parent'], expect.objectContaining({ selected: true }))
     expect(onExpand).not.toHaveBeenCalled()
     expect(container.textContent).not.toContain('child')
@@ -669,12 +669,12 @@ describe('Tree behavior', () => {
       return node
     }
 
-    await userEvent.click(title('scripts.java'), { modifiers: ['Control'] })
-    await userEvent.click(title('extensions.yak'), { modifiers: ['Control'] })
+    await userEvent.click(title('scripts.java'), { modifiers: ['ControlOrMeta'] })
+    await userEvent.click(title('extensions.yak'), { modifiers: ['ControlOrMeta'] })
     expect(row('scripts.java').className).toMatch(/treenode-selected/)
     expect(row('extensions.yak').className).toMatch(/treenode-selected/)
 
-    await userEvent.click(title('extensions.yak'), { modifiers: ['Control'] })
+    await userEvent.click(title('extensions.yak'), { modifiers: ['ControlOrMeta'] })
     await userEvent.unhover(title('extensions.yak'))
     const cancelled = row('extensions.yak')
     const kept = row('scripts.java')
@@ -1813,8 +1813,8 @@ describe('Tree behavior', () => {
     const { container } = render(
       <Tree.DirectoryTree defaultExpandAll multiple treeData={treeData} onSelect={onSelect} />,
     )
-    await userEvent.click(fileTitle(container, 'parent'), { modifiers: ['Control'] })
-    await userEvent.click(fileTitle(container, 'child'), { modifiers: ['Control'] })
+    await userEvent.click(fileTitle(container, 'parent'), { modifiers: ['ControlOrMeta'] })
+    await userEvent.click(fileTitle(container, 'child'), { modifiers: ['ControlOrMeta'] })
     const keys = [...(onSelect.mock.calls.at(-1)?.[0] as React.Key[])].sort()
     expect(keys).toEqual(['child', 'parent'])
     const row = (name: string) => fileTitle(container, name).closest('.ant-tree-treenode')
@@ -1840,8 +1840,8 @@ describe('Tree behavior', () => {
       { key: 'b', title: 'b', isLeaf: true },
     ]
     const { container } = render(<Tree.DirectoryTree multiple treeData={data} />)
-    await userEvent.click(fileTitle(container, 'a'), { modifiers: ['Control'] })
-    await userEvent.click(fileTitle(container, 'b'), { modifiers: ['Control'] })
+    await userEvent.click(fileTitle(container, 'a'), { modifiers: ['ControlOrMeta'] })
+    await userEvent.click(fileTitle(container, 'b'), { modifiers: ['ControlOrMeta'] })
     await userEvent.click(fileTitle(container, 'a'))
     const selected = [...container.querySelectorAll('.ant-tree-treenode-selected .yakit-tree-file-title')].map(
       (node) => node.textContent,
@@ -1858,7 +1858,7 @@ describe('Tree behavior', () => {
     const { container } = render(
       <Tree.DirectoryTree multiple defaultSelectedKeys={['a']} treeData={data} onSelect={onSelect} />,
     )
-    await userEvent.click(fileTitle(container, 'b'), { modifiers: ['Control'] })
+    await userEvent.click(fileTitle(container, 'b'), { modifiers: ['ControlOrMeta'] })
     const info = onSelect.mock.calls.at(-1)
     expect([...(info?.[0] as React.Key[])].sort()).toEqual(['a', 'b'])
     expect((info?.[1].selectedNodes as { key: React.Key }[]).map((node) => node.key).sort()).toEqual(['a', 'b'])

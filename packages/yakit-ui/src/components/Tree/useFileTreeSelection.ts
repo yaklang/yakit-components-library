@@ -1,4 +1,4 @@
-import type { TreeDataNode } from 'antd'
+import type { DataNode as TreeDataNode } from '@rc-component/tree'
 import { useEffect, useRef, useState, type Key } from 'react'
 
 import { calcRangeKeys, nodesForKeys, sameKeyList, uniqueKeys } from './treeData'
