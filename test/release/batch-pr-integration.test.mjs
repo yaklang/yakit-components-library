@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { pendingNotes } from '../../scripts/release/batch-route.mjs'
+import { allocate, ordinary, pendingNotes } from '../../scripts/release/batch-route.mjs'
 import { prepareReviewedBatch } from '../../scripts/release/manage-batch-pr.mjs'
 import { attach, finishReleasePages } from '../../scripts/release/finish-batch-release.mjs'
 import { anchor, directory, git, ICONS, isBatchStale, planFile, read, UI } from '../../scripts/release/batch-state.mjs'
@@ -56,6 +56,81 @@ function releaseRepository(t) {
     write('.changeset/' + id + '.md', '---\n"' + name + '": ' + type + '\n---\n\n' + summary + '\n')
   return { changeset, commit, base }
 }
+
+for (const strategy of ['merge', 'squash', 'rebase']) {
+  test(strategy + ' uses outstanding notes on latest main even when the event checkout is older', async (t) => {
+    const { changeset, commit, base } = releaseRepository(t)
+    git('switch', '-qc', 'feature')
+    changeset('button', UI, 'patch', 'Fix button')
+    commit('add a UI changeset')
+    writeFileSync('README.md', 'updated docs')
+    commit('update docs last')
+    git('switch', '-q', 'main')
+    if (strategy === 'rebase') {
+      writeFileSync('other.md', 'an intervening PR')
+      commit('another merge on main')
+      git('rebase', 'main', 'feature')
+      git('switch', '-q', 'main')
+      git('merge', '--ff-only', 'feature')
+    } else if (strategy === 'squash') {
+      git('merge', '--squash', 'feature')
+      commit('squash feature')
+    } else {
+      git('merge', '--no-ff', '-qm', 'merge feature', 'feature')
+    }
+    const merged = git('rev-parse', 'main')
+    git('update-ref', 'refs/remotes/origin/main', merged)
+    git('switch', '--detach', base)
+    assert.deepEqual(await ordinary(), [{ kind: 'version', names: [UI], frozen: [] }])
+    assert.equal(git('rev-parse', 'HEAD'), merged)
+
+    git('switch', '-q', 'main')
+    rmSync('.changeset/button.md')
+    const consumed = commit('remove the outstanding changeset')
+    git('update-ref', 'refs/remotes/origin/main', consumed)
+    git('switch', '--detach', merged)
+    assert.deepEqual(await ordinary(), [])
+  })
+}
+
+test('a repair without a changeset uses the net changes since the failed package build', (t) => {
+  const { base, commit } = releaseRepository(t)
+  const pending = (name) => ({
+    name,
+    state: { phase: 'building', run: '99', source: base },
+    batch: { scope: [{ name }] },
+  })
+  const work = (name) => allocate({ notes: [], pending: [pending(name)] })
+  const dir = 'scripts/release'
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(dir + '/send-batch-package.mjs', 'send fix')
+  writeFileSync(directory(ICONS) + '/icon.ts', 'icon fix')
+  commit('fix the sender and Icons')
+  assert.deepEqual(work(UI), [])
+  assert.deepEqual(work(ICONS)[0].names, [ICONS])
+  const joint = [pending(ICONS), pending(UI)]
+  for (const p of joint) p.batch.scope = [{ name: ICONS }, { name: UI }]
+  assert.deepEqual(allocate({ notes: [], pending: joint })[0].names, [ICONS, UI])
+  for (const script of [
+    'verify-tarball-consumer',
+    'check-workspace-boundary',
+    'check-release-deferral',
+    'check-release-state',
+    'changeset-release-scope',
+    'emit-release-identity',
+    'removed-ui-runtime-scan',
+  ]) {
+    const file = dir + '/' + script + '.mjs'
+    writeFileSync(file, 'build fix')
+    commit('fix ' + script)
+    writeFileSync('README.md', script)
+    commit('docs only')
+    assert.deepEqual(work(UI)[0]?.frozen, [UI], script)
+    rmSync(file)
+    commit('revert build fix')
+    assert.deepEqual(work(UI), [])
+  }
+})
 
 test('real Changesets recovery keeps the failed version, bumps the new package and consumes both notes once', async (t) => {
   const { changeset, commit } = releaseRepository(t)
@@ -136,6 +211,73 @@ test('Icons source drift leaves UI-only recovery fresh; a joint recovery must re
   const batch = { kind: 'recovery', base, scope: [{ name: UI }] }
   assert.equal(isBatchStale(batch, parent), false)
   assert.equal(isBatchStale({ ...batch, scope: [...batch.scope, { name: ICONS }] }, parent), true)
+})
+
+test('release finalization finds a package PR that GitHub did not return when preparing the batch', async (t) => {
+  const { changeset, commit } = releaseRepository(t)
+  const source = directory(UI) + '/button.ts'
+  writeFileSync(source, 'export const button = 1')
+  const button = commit('button before release preparation')
+  writeFileSync(directory(ICONS) + '/icon.ts', 'export const icon = 1')
+  commit('icons outside the UI release')
+  changeset('button', UI, 'minor', 'Button update')
+  const base = commit('record release note')
+
+  // Stand in for "gh api commits/<sha>/pulls". Unexpected lookups (including Icons) fail the test.
+  const gh = path.resolve('.git', 'gh')
+  writeFileSync(
+    gh,
+    `#!/usr/bin/env node
+const fs = require('node:fs')
+if (!process.argv[3].includes('/commits/${button}/pulls?')) process.exit(1)
+process.stdout.write(fs.readFileSync('.git/prs.json'))
+`,
+    { mode: 0o755 },
+  )
+  const oldPath = process.env.PATH
+  process.env.PATH = path.dirname(gh) + path.delimiter + oldPath
+  t.after(() => {
+    process.env.PATH = oldPath
+  })
+  writeFileSync('.git/prs.json', '[[]]')
+  const batch = await prepareReviewedBatch({ kind: 'version', names: [UI], frozen: [] }, base)
+  assert.deepEqual(batch.details[UI].prs, [])
+  const released = commit('Version Packages')
+  git('tag', UI + '@0.3.0', released)
+  writeFileSync(source, 'export const button = 2')
+  commit('next UI change after the release')
+
+  let body
+  const finish = () =>
+    finishReleasePages(
+      batch.scope[0],
+      released,
+      'docs.zip',
+      {},
+      (page) => {
+        body = page.body
+      },
+      () => {},
+    )
+  await finish()
+  assert.doesNotMatch(body, /#42/)
+  writeFileSync(
+    '.git/prs.json',
+    JSON.stringify([
+      [
+        {
+          number: 42,
+          title: 'Fix button',
+          base: { ref: 'main' },
+          head: { ref: 'fix/button' },
+          merged_at: '2026-01-01T00:00:00Z',
+          merge_commit_sha: button,
+        },
+      ],
+    ]),
+  )
+  await finish()
+  assert.match(body, /#42 Fix button/)
 })
 
 test('UI recovery recreates the missing original Icons release and attaches the repaired ZIP to both pages', async (t) => {

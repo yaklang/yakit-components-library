@@ -9,25 +9,25 @@ import { attach, packageNotes } from '../../scripts/release/finish-batch-release
 import { extractWorkflowJobs } from './helpers/release-contracts.mjs'
 
 const note = { id: 'button', summary: '修复按钮', releases: [{ name: UI, type: 'patch' }] }
-const changed = '.changeset/button.md'
 const pending = (name, phase, scope = [name]) => ({
   name,
   state: { phase, run: '99', source: 'abc' },
   batch: { scope: scope.map((name) => ({ name })) },
 })
-test('only this merge’s effective changeset starts a normal PR', () => {
-  assert.deepEqual(allocate({ notes: [note], files: ['docs/help.md'], pending: [] }), [])
-  assert.deepEqual(allocate({ notes: [note], files: [changed], pending: [] })[0].names, [UI])
+test('all effective changesets on main count regardless of which merge added them', () => {
+  assert.deepEqual(allocate({ notes: [note], pending: [] })[0].names, [UI])
+  assert.deepEqual(allocate({ notes: [], pending: [] }), [])
+  assert.deepEqual(allocate({ notes: [{ ...note, releases: [{ name: UI, type: 'none' }] }], pending: [] }), [])
 })
 test('pre-npm build failure keeps original version and admits a new package', () => {
-  const [repair, regular] = allocate({ notes: [note], files: [changed], pending: [pending(ICONS, 'building')] })
+  const [repair, regular] = allocate({ notes: [note], pending: [pending(ICONS, 'building')] })
   assert.deepEqual(repair.frozen, [ICONS])
   assert.deepEqual(repair.names, [ICONS, UI])
   assert.deepEqual(regular.names, [])
 })
 test('a manual or stale refresh can recover a consumed batch without a new note', () => {
   const stale = pending(UI, 'stale')
-  const [replacement] = allocate({ notes: [], files: [], pending: [stale], refresh: true })
+  const [replacement] = allocate({ notes: [], pending: [stale], refresh: true })
   assert.equal(replacement.replacement, true)
   assert.equal(replacement.run, '99')
   assert.deepEqual(replacement.names, [UI])
@@ -41,30 +41,15 @@ test('changes for a previously published companion stay in a separate release PR
   const stale = pending(UI, 'stale')
   stale.batch.companions = { [ICONS]: '0.3.5' }
   const iconsNote = { ...note, releases: [{ name: ICONS, type: 'minor' }] }
-  const [repair, regular] = allocate({ notes: [iconsNote], files: [], pending: [stale], refresh: true })
+  const [repair, regular] = allocate({ notes: [iconsNote], pending: [stale], refresh: true })
   assert.deepEqual(repair.names, [UI])
   assert.deepEqual(regular.names, [ICONS])
-})
-
-test('tooling-only repair is reviewed after build failure, sending tools use manual recovery', () => {
-  const run = (file) => allocate({ notes: [], files: [file], pending: [pending(UI, 'building')] })
-  assert.equal(run('scripts/release/verify-tarball-consumer.mjs')[0].kind, 'recovery')
-  assert.deepEqual(run('scripts/release/send-batch-package.mjs'), [])
-})
-test('unreleased Icons source only refreshes a recovery PR that includes Icons', () => {
-  const files = ['packages/yakit-ui-icons/src/outline/index.tsx']
-  const ui = pending(UI, 'building')
-  assert.deepEqual(allocate({ files, notes: [], pending: [ui] }), [])
-  const iconsNote = { ...note, releases: [{ name: ICONS, type: 'patch' }] }
-  assert.deepEqual(allocate({ files, notes: [iconsNote], pending: [ui] })[0].names, [ICONS, UI])
-  assert.deepEqual(allocate({ files, notes: [], pending: [pending(ICONS, 'building'), ui] })[0].names, [ICONS, UI])
 })
 
 test('partial release splits a shared changeset across repair and normal PRs', () => {
   const shared = { ...note, releases: [...note.releases, { name: ICONS, type: 'minor' }] }
   const [repair, regular] = allocate({
     notes: [shared],
-    files: [changed],
     pending: [pending(UI, 'rejected', [ICONS, UI])],
   })
   assert.deepEqual(repair.names, [UI])
@@ -75,7 +60,7 @@ test('partial release splits a shared changeset across repair and normal PRs', (
   assert.match(changelog, /## 0\.3\.0[\s\S]*修复按钮[\s\S]*## 0\.2\.9/)
 })
 test('uncertain send cannot be folded into a different tarball', () => {
-  assert.throws(() => allocate({ notes: [note], files: [changed], pending: [pending(UI, 'sending')] }), /核对/)
+  assert.throws(() => allocate({ notes: [note], pending: [pending(UI, 'sending')] }), /核对/)
 })
 test('exit zero succeeds even before npm metadata is visible; timeouts and conflicts require reconciliation', async () => {
   assert.equal(outcome({ status: 0 }), 'published')

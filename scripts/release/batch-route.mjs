@@ -31,13 +31,16 @@ export const changes = (a, b) => lines(git('diff', '--name-only', a, b))
 export async function pendingNotes() {
   return (await getReleasePlan(process.cwd())).changesets.filter((n) => n.releases.some((r) => r.type !== 'none'))
 }
-export function allocate({ notes, files, pending, refresh = false, buildChanged = false }) {
-  const triggers = notes.filter((n) => files.includes('.changeset/' + n.id + '.md'))
+function hasRepairSince(source, packages) {
+  const files = changes(source, 'HEAD')
+  return files.some((file) => packages.some((name) => affects(file, name))) || changedBuildJobs(source, 'HEAD', files)
+}
+
+export function allocate({ notes, pending, refresh = false }) {
+  const noted = new Set(notes.flatMap((note) => note.releases.filter((r) => r.type !== 'none').map((r) => r.name)))
   const held = new Set(pending.map((p) => p.name))
   const groups = new Map()
-  const blocked = pending.filter(
-    (p) => p.state.phase === 'published' && triggers.some((n) => n.releases.some((r) => r.name === p.name)),
-  )
+  const blocked = pending.filter((p) => p.state.phase === 'published' && noted.has(p.name))
   for (const p of pending) {
     if (p.state.phase === 'published') continue
     if (!groups.has(p.state.run)) groups.set(p.state.run, [])
@@ -48,7 +51,7 @@ export function allocate({ notes, files, pending, refresh = false, buildChanged 
     const frozen = items.map((p) => p.name)
     const rebuildable = items.every((p) => ['stale', 'building', 'rejected'].includes(p.state.phase))
     if (!rebuildable) {
-      if (triggers.some((n) => n.releases.some((r) => frozen.includes(r.name)))) blocked.push(...items)
+      if (frozen.some((n) => noted.has(n))) blocked.push(...items)
       continue
     }
     const beforePublish =
@@ -56,16 +59,9 @@ export function allocate({ notes, files, pending, refresh = false, buildChanged 
       items.length === items[0].batch.scope.length &&
       !Object.keys(items[0].batch.companions || {}).length
     const eligible = names.filter((n) => frozen.includes(n) || (beforePublish && !held.has(n)))
-    const scoped = eligible.filter(
-      (n) => frozen.includes(n) || notes.some((note) => note.releases.some((r) => r.name === n && r.type !== 'none')),
-    )
-    const relevant =
-      buildChanged ||
-      files.some((file) => scoped.some((n) => affects(file, n))) ||
-      triggers.some((note) => note.releases.some((r) => scoped.includes(r.name) && r.type !== 'none'))
-    // Reserve eligible entries even if this particular PR does not refresh the recovery branch.
+    const scoped = eligible.filter((n) => frozen.includes(n) || noted.has(n))
     for (const n of scoped) held.add(n)
-    if (relevant || refresh)
+    if (refresh || scoped.some((n) => noted.has(n)) || hasRepairSince(items[0].state.source, scoped))
       work.push({
         kind: 'recovery',
         run,
@@ -75,11 +71,8 @@ export function allocate({ notes, files, pending, refresh = false, buildChanged 
         replacement: items.every((p) => p.state.phase === 'stale'),
       })
   }
-  const regular = names.filter(
-    (n) => !held.has(n) && notes.some((note) => note.releases.some((r) => r.name === n && r.type !== 'none')),
-  )
-  if (triggers.some((note) => note.releases.some((r) => regular.includes(r.name))) || work.length || refresh)
-    work.push({ kind: 'version', names: regular, frozen: [] })
+  const regular = names.filter((n) => !held.has(n) && noted.has(n))
+  if (regular.length || work.length || refresh) work.push({ kind: 'version', names: regular, frozen: [] })
   if (blocked.length && !work.some((item) => item.names.length)) {
     const p = blocked[0]
     throw Error(
@@ -94,8 +87,8 @@ export function allocate({ notes, files, pending, refresh = false, buildChanged 
   return work
 }
 
-export async function ordinary(pr, refresh = false) {
-  const files = pr ? changes(pr.merge_commit_sha + '^1', pr.merge_commit_sha) : []
+export async function ordinary(refresh = false) {
+  git('switch', '--detach', 'origin/main')
   const pending = []
   // Another PR can merge while its workflow is still queued. Do not calculate
   // the next version from a stale merge before its whole batch has been recorded.
@@ -120,13 +113,7 @@ export async function ordinary(pr, refresh = false) {
       : { scope: [{ name, version }] }
     pending.push({ name, version, state, batch })
   }
-  return allocate({
-    notes: await pendingNotes(),
-    files,
-    pending,
-    refresh,
-    buildChanged: pr && changedBuildJobs(pr.merge_commit_sha + '^1', pr.merge_commit_sha, files),
-  })
+  return allocate({ notes: await pendingNotes(), pending, refresh })
 }
 
 export function sourceArtifact(run, id) {
@@ -229,7 +216,7 @@ async function route() {
   } else {
     if (isManagedBranch(pr.head.ref) && pr.head.repo?.full_name === env.GITHUB_REPOSITORY)
       throw Error('发布分支作者不符')
-    const work = await ordinary(pr)
+    const work = await ordinary()
     out('mode', work.length ? 'manage' : 'noop')
   }
 }

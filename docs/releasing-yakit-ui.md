@@ -5,7 +5,7 @@
 ## 日常发版
 
 1. **写发布说明。** 在功能分支运行 `pnpm changeset`，选择受影响的包。两个包同时有改动时，可以分别选择升级级别。用 `pnpm changeset:status` 预览结果。
-2. **合并功能 PR。** 带有效 changeset 的普通 PR 合入 `main` 后，CI 创建或更新 **Version Packages** 发布 PR。只改测试、又与待恢复版本无关的 PR 会正常结束。若上次发布失败，相关修复按下文的恢复流程处理。
+2. **合并功能 PR。** 普通 PR 合入后，CI 检查最新 `main` 上所有待处理的 changeset。即使这次只改 README，只要还有包要升版，就创建或更新对应的发布 PR。普通合并、Squash 和 Rebase 都按这条规则处理。若有失败版本，CI 按下文的恢复规则分配 changeset。
 3. **审核并合并发布 PR。** 核对每个包的版本、CHANGELOG、相关 PR 和已消耗的 changeset。CI 把包名和版本写入 `.changeset/release-plan.json`。发布时从合并提交读取清单，并核对同一包前一正式版本的远端 tag。
 4. **测试、打包、验包。** CI 运行目标包已有的检查，在干净项目安装待发布的 npm 安装包，并构建和验证离线 Storybook。整批验证通过后才发 npm。只发 UI 时，CI 读取一次 npm 上 Icons 的 `latest`，在构建、测试、打包和 Storybook 中使用同一份已校验的安装包。UI 的 npm 依赖写入这次选定的具体版本。
 5. **发布并创建 Release。** 双包同发时先发 Icons，成功后再发 UI。Icons 失败会阻止 UI 发包；如果 Icons 成功、UI 失败，Icons 可以先获得自己的 tag、Release 和附件。每个 Release 的正文只列与该包相关的 PR。
@@ -14,7 +14,7 @@
 
 同一批发布按包取最高升级级别，从该包进入本批前的版本算起。例如 UI 从 `0.2.9` 计划升到 `0.3.0`，发布前再加入 `patch` 或 `minor` 仍是 `0.3.0`，加入 `major` 才变为 `1.0.0`。已经发到 npm 的包，其新增说明进入下一批。
 
-恢复 PR 只发 UI 时，单独修改 Icons 源码且没有 changeset，不会触发刷新或让这张 PR 过期。恢复批次也要发 Icons 时，Icons 源码改动会触发刷新。
+没有待处理的 changeset 时，CI 会比较失败批次的代码和最新 `main`。还有影响该批次的修复，就创建或更新恢复 PR；没有相关差异就结束。修复若已撤销，也不会触发恢复。恢复 PR 只发 UI 时，单独修改 Icons 源码且没有 changeset，不会触发刷新或让这张 PR 过期。恢复批次也要发 Icons 时，Icons 源码改动会触发刷新。
 
 发布 PR 合并后，如果计划已经过期，CI 会跳过构建和发包，按最新 `main` 创建替代 PR。打开本次运行的 **manage-pr** 摘要查看 PR 链接，核对补进的说明和版本后合并即可。
 

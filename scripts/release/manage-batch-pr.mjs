@@ -143,10 +143,9 @@ function gh(...args) {
 async function manage() {
   const event = read(env.GITHUB_EVENT_PATH)
   const pr = event.pull_request
-  const base = git('rev-parse', 'origin/main')
-  git('switch', '--detach', base)
   const refresh = env.MODE === 'build'
-  let work = await ordinary(pr, refresh || env.MODE === 'stale' || env.MODE === 'manual-pr')
+  let work = await ordinary(refresh || env.MODE === 'stale' || env.MODE === 'manual-pr')
+  const base = git('rev-parse', 'HEAD')
   if (env.MODE === 'stale' && !work.some((item) => item.source === pr.merge_commit_sha)) return
   const selectedRun = env.MODE === 'manual-pr' && event.inputs?.source_run_id
   if (selectedRun) {

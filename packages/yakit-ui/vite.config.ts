@@ -20,9 +20,15 @@ export default defineConfig(({ mode }) => {
         },
         rollupOptions: {
           external: (id) =>
-            ['@yakit-libs/yakit-ui-icons', '@yakit-libs/color', 'antd', 'classnames', 'react', 'react-dom'].some(
-              (dependency) => id === dependency || id.startsWith(`${dependency}/`),
-            ),
+            [
+              '@rc-component/select',
+              '@yakit-libs/yakit-ui-icons',
+              '@yakit-libs/color',
+              'antd',
+              'classnames',
+              'react',
+              'react-dom',
+            ].some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
         },
       },
       plugins,

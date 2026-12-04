@@ -132,10 +132,42 @@ export function functional(file, name) {
     !/(^|\/)(__tests__|tests?|scripts)\/|(?:\.test|\.spec)\.|\/(?:CHANGELOG|README)\.md$/.test(file)
   )
 }
+// Inputs shared by build-and-test and verify-artifacts, including helpers those jobs import.
+// Keep npm sending and GitHub finalization outside this list: their repairs reuse the verified package.
+const sharedBuildFiles = new Set([
+  '.changeset/config.json',
+  '.changeset/pre.json',
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'turbo.json',
+  ...[
+    'changeset-release-scope',
+    'check-release-deferral',
+    'check-release-state',
+    'check-workspace-boundary',
+    'compatibility-baseline',
+    'durable-release-state',
+    'emit-release-identity',
+    'impact-probes',
+    'prepare-verification-artifact',
+    'publication-consumer',
+    'record-verification-gate',
+    'release-deferrals',
+    'removed-ui-runtime-scan',
+    'stable-version',
+    'storybook-release',
+    'verification-manifest',
+  ].map((name) => 'scripts/release/' + name + '.mjs'),
+])
+
 export function affects(file, name) {
-  if (file.startsWith(directory(name) + '/')) return true
-  return /^(?:storybook\/|test\/(?:auto-import|icons|release)\/|scripts\/icons\/|patches\/|scripts\/(?:build|ci)\/|scripts\/release\/(?:build|verify|prepare-verification|record-verification|release-impact|impact-probes|verification-manifest|compatibility-baseline|storybook-release)|(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig[^/]*\.json)$)/.test(
-    file,
+  return (
+    file.startsWith(directory(name) + '/') ||
+    sharedBuildFiles.has(file) ||
+    /^(?:storybook\/|test\/(?:auto-import|icons|release)\/|scripts\/(?:icons|build|ci)\/|patches\/|scripts\/release\/(?:build|verify|release-impact)|tsconfig[^/]*\.json$)/.test(
+      file,
+    )
   )
 }
 export function checkScope(scope, ref) {

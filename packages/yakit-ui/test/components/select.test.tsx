@@ -401,6 +401,30 @@ describe('Select', () => {
     expect(disabled.querySelector('.yakit-tag')).toHaveClass('yakit-tag-disabled', 'yakit-tag-medium')
   })
 
+  it.each(['multiple', 'tags'] as const)('styles the default %s tag text independently of its close button', (mode) => {
+    const container = render(
+      <Select
+        mode={mode}
+        options={options}
+        defaultValue={['apple', 'pear']}
+        classNames={
+          mode === 'multiple'
+            ? { itemContent: 'fruit-label' }
+            : ({ props }) => ({ itemContent: props.mode === 'tags' ? 'fruit-label' : '' })
+        }
+        styles={
+          mode === 'tags'
+            ? { itemContent: { color: 'red' } }
+            : ({ props }) => ({ itemContent: { color: props.mode === 'multiple' ? 'red' : 'blue' } })
+        }
+      />,
+    )
+    const labels = Array.from(container.querySelectorAll<HTMLElement>('.yakit-tag-content.fruit-label'))
+    expect(labels.map((label) => label.textContent)).toEqual(['苹果', '梨'])
+    expect(labels.map((label) => label.style.color)).toEqual(['red', 'red'])
+    expect(container.querySelector('.fruit-label .yakit-tag-close')).toBeNull()
+  })
+
   it('passes a remove icon node or function through to the project tag', () => {
     render(
       <Select

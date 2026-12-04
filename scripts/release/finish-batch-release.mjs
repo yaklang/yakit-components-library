@@ -84,7 +84,8 @@ function releaseMetadata({ name, version, sha, batch }) {
   }
   const detail = batch?.details[name]
   let notes = detail?.notes
-  let base = batch?.base
+  // Include package changes merged before the release PR was prepared.
+  let base = detail && tagCommit(name, detail.previous)
   if (!detail) {
     notes = git('show', sha + ':' + directory(name) + '/CHANGELOG.md')
       .split(/^## /m)
