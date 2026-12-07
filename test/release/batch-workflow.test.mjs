@@ -4,7 +4,7 @@ import test from 'node:test'
 import { allocate } from '../../scripts/release/batch-route.mjs'
 import { ICONS, UI, selectArtifact } from '../../scripts/release/batch-state.mjs'
 import { addToChangelog, batchVersion, splitNote } from '../../scripts/release/manage-batch-pr.mjs'
-import { confirm, outcome, sendOnce } from '../../scripts/release/send-batch-package.mjs'
+import { confirm, outcome, resumePhase, sendOnce } from '../../scripts/release/send-batch-package.mjs'
 import { attach, packageNotes } from '../../scripts/release/finish-batch-release.mjs'
 import { extractWorkflowJobs } from './helpers/release-contracts.mjs'
 
@@ -123,8 +123,8 @@ test('only the two ordered send jobs receive npm authority and both require veri
       'summary',
     ],
   )
-  assert.doesNotMatch(wf, /^  push:|head\.sha|post-publish-smoke|wait-for-publication/m)
-  assert.match(jobs.get('route'), /pull_request\.merged == true/)
+  assert.doesNotMatch(wf, /pull_request_target:|head\.sha|post-publish-smoke|wait-for-publication/m)
+  assert.match(jobs.get('route'), /github\.event_name == 'push'/)
   for (const [key, body] of jobs) {
     assert.equal(/id-token: write/.test(body), key.startsWith('publish-'))
     if (key.startsWith('publish-')) {
@@ -142,6 +142,25 @@ test('only the two ordered send jobs receive npm authority and both require veri
   assert.match(jobs.get('publish-ui'), /needs.publish-icons.result == 'success'/)
   assert.doesNotMatch(jobs.get('release-icons'), /needs.publish-ui/)
   assert.match(jobs.get('summary'), /always\(\)/)
+})
+
+test('only the proven pre-publish rejection of UI 0.3.0 can retry an interrupted sending status', async () => {
+  const entry = { identity: UI + '@0.3.0' }
+  const state = {
+    phase: 'sending',
+    statusId: 60827286892,
+    run: '47756930493',
+    artifact: '16032419494',
+    source: 'eb1350d325a7f5a011d411312c03b356cfce7a50',
+  }
+  const probe = (status) => async () => new Response(null, { status })
+  assert.equal(await resumePhase(entry, state, 'workflow_dispatch', probe(404)), 'rejected')
+  assert.equal(await resumePhase(entry, state, 'workflow_dispatch', probe(200)), 'sending')
+  await assert.rejects(resumePhase(entry, state, 'workflow_dispatch', probe(503)), /503/)
+  for (const change of [{ statusId: 60827286893 }, { run: '1' }, { artifact: '2' }, { source: 'other' }]) {
+    assert.equal(await resumePhase(entry, { ...state, ...change }, 'workflow_dispatch', assert.fail), 'sending')
+  }
+  assert.equal(await resumePhase(entry, state, 'push', assert.fail), 'sending')
 })
 
 test('a durable send survives network interruption without a second publish request', async () => {

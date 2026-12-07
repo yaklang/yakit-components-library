@@ -4,7 +4,7 @@ import {
   ancestor,
   directory,
   legacyRun,
-  isManagedBranch,
+  releaseRunSource,
   checkScope,
   checkSupersededVersion,
   env,
@@ -72,22 +72,7 @@ async function prepare() {
     sha = m.workflowCommitSha
     scope = m.releases.map(({ name, version }) => ({ name, version }))
     const original = api('actions/runs/' + run)
-    if (original.event === 'push' && original.head_sha !== sha) throw Error('旧发布运行与产物提交不符')
-    if (original.event !== 'push') {
-      const prs = api('commits/' + sha + '/pulls')
-      if (
-        !prs.some(
-          (pr) =>
-            isManagedBranch(pr.head.ref) &&
-            pr.head.repo?.full_name === env.GITHUB_REPOSITORY &&
-            pr.base.ref === 'main' &&
-            pr.merged_at &&
-            pr.merge_commit_sha === sha &&
-            pr.user.login === 'github-actions[bot]',
-        )
-      )
-        throw Error('原产物缺少正式发布 PR')
-    }
+    if (releaseRunSource(original) !== sha) throw Error('原发布运行与产物提交不符')
   } else {
     sha = git('rev-parse', 'HEAD')
     scope = read(scopeFile)

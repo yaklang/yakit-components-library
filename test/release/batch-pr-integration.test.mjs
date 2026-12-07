@@ -6,7 +6,18 @@ import test from 'node:test'
 import { allocate, ordinary, pendingNotes } from '../../scripts/release/batch-route.mjs'
 import { prepareReviewedBatch } from '../../scripts/release/manage-batch-pr.mjs'
 import { attach, finishReleasePages } from '../../scripts/release/finish-batch-release.mjs'
-import { anchor, directory, git, ICONS, isBatchStale, planFile, read, UI } from '../../scripts/release/batch-state.mjs'
+import {
+  anchor,
+  directory,
+  git,
+  ICONS,
+  isBatchStale,
+  planFile,
+  pushedPR,
+  read,
+  releaseRunSource,
+  UI,
+} from '../../scripts/release/batch-state.mjs'
 
 function releaseRepository(t) {
   const cwd = process.cwd()
@@ -56,6 +67,54 @@ function releaseRepository(t) {
     write('.changeset/' + id + '.md', '---\n"' + name + '": ' + type + '\n---\n\n' + summary + '\n')
   return { changeset, commit, base }
 }
+
+test('a push uses the exact main merge, while an old squash run resolves its bot PR head', (t) => {
+  const { base, commit } = releaseRepository(t)
+  writeFileSync('README.md', 'squashed release')
+  const merged = commit('Version Packages')
+  git('update-ref', 'refs/remotes/origin/main', merged)
+  const repository = { full_name: 'example/library' }
+  const branch = 'changeset-release/main'
+  const pr = {
+    number: 85,
+    merged_at: '2026-12-07',
+    merge_commit_sha: merged,
+    base: { ref: 'main', repo: repository },
+    head: { ref: branch, repo: repository, sha: 'f'.repeat(40) },
+    user: { login: 'github-actions[bot]' },
+  }
+  const run = {
+    path: '.github/workflows/publish.yml',
+    repository,
+    event: 'pull_request_target',
+    head_branch: branch,
+    head_sha: pr.head.sha,
+  }
+  const gh = path.resolve('.git', 'gh')
+  writeFileSync(gh, "#!/usr/bin/env node\nprocess.stdout.write(require('node:fs').readFileSync('.git/prs.json'))\n", {
+    mode: 0o755,
+  })
+  const oldPath = process.env.PATH
+  const oldRepo = process.env.GITHUB_REPOSITORY
+  process.env.PATH = path.dirname(gh) + path.delimiter + oldPath
+  process.env.GITHUB_REPOSITORY = repository.full_name
+  t.after(() => {
+    process.env.PATH = oldPath
+    if (oldRepo === undefined) delete process.env.GITHUB_REPOSITORY
+    else process.env.GITHUB_REPOSITORY = oldRepo
+  })
+  const respond = (...prs) => writeFileSync('.git/prs.json', JSON.stringify([prs]))
+  respond(pr, { ...pr, merged_at: null }, { ...pr, base: { ref: 'other', repo: repository } })
+  assert.equal(pushedPR(merged).number, 85)
+  assert.equal(pushedPR(base), undefined)
+  assert.equal(releaseRunSource(run), merged)
+  assert.equal(releaseRunSource({ ...run, event: 'push', head_branch: 'main', head_sha: merged }), merged)
+  assert.throws(() => releaseRunSource({ ...run, head_branch: 'other' }), /无法核实/)
+  respond({ ...pr, user: { login: 'contributor' } })
+  assert.throws(() => releaseRunSource(run), /无法核实/)
+  respond(pr, { ...pr, number: 86 })
+  assert.throws(() => pushedPR(merged), /唯一/)
+})
 
 for (const strategy of ['merge', 'squash', 'rebase']) {
   test(strategy + ' uses outstanding notes on latest main even when the event checkout is older', async (t) => {

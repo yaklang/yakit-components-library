@@ -65,6 +65,28 @@ export async function confirm(entry, { fetcher = fetch, sleep = delay, attempts 
   }
   throw Error('npm 发布结果仍未知，请维护者核实 ' + entry.identity + '；本次未重复发送')
 }
+// Job 146424997051 received ENEEDAUTH before publication; the subsequent status
+// write returned 502. Only that immutable status may be retried after a registry
+// 404. sendOnce records a new status ID before it can attempt another publish.
+export async function resumePhase(entry, state, eventName, fetcher = fetch) {
+  if (
+    eventName !== 'workflow_dispatch' ||
+    entry.identity !== '@yakit-libs/yakit-ui@0.3.0' ||
+    state?.phase !== 'sending' ||
+    state.statusId !== 60827286892 ||
+    state.run !== '47756930493' ||
+    state.artifact !== '16032419494' ||
+    state.source !== 'eb1350d325a7f5a011d411312c03b356cfce7a50'
+  )
+    return state?.phase
+  const response = await fetcher('https://registry.npmjs.org/@yakit-libs%2fyakit-ui/0.3.0', {
+    signal: AbortSignal.timeout(8000),
+  })
+  if (response.status === 404) return 'rejected'
+  if (!response.ok) throw Error('无法核对 UI 0.3.0 的 npm 状态：HTTP ' + response.status)
+  return 'sending'
+}
+
 async function send() {
   const m = await evidence()
   const name = env.PACKAGE_NAME
@@ -100,13 +122,10 @@ async function send() {
     process.stderr.write(result.stderr || '')
     return result
   }
-  if (
-    state &&
-    ['building', 'rejected'].includes(state.phase) &&
-    manifestAt('origin/main', name).version !== entry.version
-  )
+  const phase = await resumePhase(entry, state, env.GITHUB_EVENT_NAME)
+  if (['building', 'rejected'].includes(phase) && manifestAt('origin/main', name).version !== entry.version)
     throw Error('禁止旧版本覆盖 npm latest')
-  await sendOnce(entry, state?.phase, {
+  await sendOnce(entry, phase, {
     publish,
     persist: (phase) => save(sha, name, entry.version, phase, run, id),
     reconcile: confirm,

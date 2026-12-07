@@ -1,9 +1,8 @@
 name: Publish Yakit UI packages
 
 on:
-  pull_request_target:
+  push:
     branches: [main]
-    types: [closed]
   workflow_dispatch:
     inputs:
       operation:
@@ -33,11 +32,11 @@ env:
   SOURCE_RUN: ${{ inputs.source_run_id || github.run_id }}
   GH_TOKEN: ${{ github.token }}
   GITHUB_TOKEN: ${{ github.token }}
-  RELEASE_SOURCE_SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+  RELEASE_SOURCE_SHA: ${{ github.sha }}
 
 jobs:
   route:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !github.event.deleted)
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -45,6 +44,7 @@ jobs:
       statuses: write
       pull-requests: read
     outputs:
+      pr_number: ${{ steps.route.outputs.pr_number }}
       manual_ref_check: ${{ steps.manual_ref.outcome }}
       mode: ${{ steps.route.outputs.mode }}
       artifact: ${{ steps.route.outputs.artifact }}
@@ -62,7 +62,7 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up pnpm
@@ -88,6 +88,7 @@ jobs:
       !cancelled() && contains(fromJSON('["manage","stale","manual-pr","build"]'), needs.route.outputs.mode)
     env:
       MODE: ${{ needs.route.outputs.mode }}
+      PR_NUMBER: ${{ needs.route.outputs.pr_number }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -97,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up pnpm
@@ -141,7 +142,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -173,7 +174,7 @@ jobs:
           df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up pnpm
@@ -273,7 +274,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up pnpm
@@ -358,7 +359,7 @@ jobs:
         run: test "$ENABLED" = true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -394,7 +395,7 @@ jobs:
         run: test "$ENABLED" = true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -424,7 +425,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -454,7 +455,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -467,7 +468,7 @@ jobs:
 
   summary:
     needs: [route, manage-pr, prepare-release, build-and-test, verify-artifacts, publish-icons, publish-ui, release-icons, release-ui]
-    if: always() && (github.event.pull_request.merged == true || needs.route.outputs.manual_ref_check == 'success')
+    if: always() && ((github.event_name == 'push' && !github.event.deleted) || needs.route.outputs.manual_ref_check == 'success')
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -476,7 +477,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Show version, stage and recovery IDs

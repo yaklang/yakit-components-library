@@ -17,6 +17,8 @@ import {
   names,
   out,
   planFile,
+  pushedPR,
+  releaseRunSource,
   read,
   record,
   runLink,
@@ -119,29 +121,17 @@ export async function ordinary(refresh = false) {
 export function sourceArtifact(run, id) {
   if (!/^[1-9]\d*$/.test(run) || (id && !/^[1-9]\d*$/.test(id))) throw Error('需要 Actions 数字 ID')
   const original = api('actions/runs/' + run)
-  if (
-    original.path !== '.github/workflows/publish.yml' ||
-    original.repository.full_name !== env.GITHUB_REPOSITORY ||
-    (original.event === 'push' ? original.head_branch !== 'main' : original.event !== 'pull_request_target') ||
-    !ancestor(original.head_sha, 'origin/main')
-  )
-    throw Error('原运行必须来自本仓库合入 main 的发布工作流')
+  const sha = releaseRunSource(original)
   const artifacts = api('actions/runs/' + run + '/artifacts?per_page=100', null, { pages: true }).flatMap(
     (p) => p.artifacts,
   )
   if (!id && artifacts.filter((a) => !a.expired && a.name.startsWith('yakit-ui-verification-' + run)).length > 1) {
-    const sources = new Set([original.head_sha])
-    for (const pr of original.pull_requests || []) {
-      const merged = api('pulls/' + pr.number)
-      if (trustedPR(merged)) sources.add(merged.merge_commit_sha)
-    }
     const recorded = new Set()
-    for (const sha of sources)
-      for (const name of names) {
-        if (!git('ls-tree', sha, '--', 'packages/' + name.split('/')[1] + '/package.json')) continue
-        const s = record(sha, name, manifestAt(sha, name).version)
-        if (s?.run === run && s.artifact !== '0') recorded.add(s.artifact)
-      }
+    for (const name of names) {
+      if (!git('ls-tree', sha, '--', 'packages/' + name.split('/')[1] + '/package.json')) continue
+      const s = record(sha, name, manifestAt(sha, name).version)
+      if (s?.run === run && s.artifact !== '0') recorded.add(s.artifact)
+    }
     if (recorded.size === 1) id = [...recorded][0]
   }
   return selectArtifact(artifacts, run, id)
@@ -177,9 +167,21 @@ async function route() {
     out('mode', 'restore')
     return
   }
-  const pr = event.pull_request
-  if (!pr.merged || pr.base.ref !== 'main' || !ancestor(pr.merge_commit_sha, 'origin/main'))
-    throw Error('Expected a merged PR on main')
+  const sha = env.GITHUB_SHA
+  if (
+    env.GITHUB_EVENT_NAME !== 'push' ||
+    env.GITHUB_REF !== 'refs/heads/main' ||
+    event.after !== sha ||
+    git('rev-parse', 'HEAD') !== sha ||
+    !ancestor(sha, 'origin/main')
+  )
+    throw Error('Expected a push to main')
+  const pr = pushedPR(sha)
+  if (!pr) {
+    out('mode', 'noop')
+    return
+  }
+  out('pr_number', pr.number)
   if (trustedPR(pr)) {
     const batch = read(planFile)
     const approvals = api('commits/' + pr.head.sha + '/statuses?per_page=100', null, { pages: true }).flat()

@@ -73,7 +73,7 @@ export function record(ref, name, version) {
     !/^[0-9a-f]{40}$/.test(source)
   )
     throw Error('Invalid publication record at ' + row.target_url)
-  return { phase, run, artifact, source }
+  return { phase, run, artifact, source, statusId: row.id }
 }
 // Historical push workflows predate per-version status records. Only a run that actually
 // entered packing/publishing is a formal predecessor; version-PR and unrelated jobs do not count.
@@ -118,13 +118,46 @@ export function checkSupersededVersion(batch, name, target) {
 }
 export function trustedPR(pr) {
   return (
-    pr.merged &&
+    pr.merged_at &&
     pr.base.ref === 'main' &&
     pr.head.repo?.full_name === env.GITHUB_REPOSITORY &&
     pr.user.login === 'github-actions[bot]' &&
     isManagedBranch(pr.head.ref)
   )
 }
+// The commit-to-PR endpoint can also return unrelated or still-open PRs.
+function mergedPRsForCommit(sha) {
+  return api('commits/' + sha + '/pulls?per_page=100', null, { pages: true })
+    .flat()
+    .filter((pr) => pr.merged_at && pr.base.ref === 'main' && pr.base.repo.full_name === env.GITHUB_REPOSITORY)
+}
+
+export function pushedPR(sha) {
+  const matches = mergedPRsForCommit(sha).filter((pr) => pr.merge_commit_sha === sha)
+  if (matches.length > 1) throw Error('无法唯一确定推送对应的合并 PR：' + sha)
+  return matches[0]
+}
+
+export function releaseRunSource(run) {
+  if (run.path !== '.github/workflows/publish.yml' || run.repository.full_name !== env.GITHUB_REPOSITORY)
+    throw Error('原运行必须来自本仓库的发布工作流')
+  let source
+  if (run.event === 'push' && run.head_branch === 'main') source = run.head_sha
+  if (run.event === 'pull_request_target') {
+    // A squash merge leaves the old run's PR head outside main. Bind it to the
+    // reviewed bot PR, then use the merge commit to verify the artifact.
+    const matches = mergedPRsForCommit(run.head_sha).filter(
+      (pr) =>
+        trustedPR(pr) &&
+        pr.head.ref === run.head_branch &&
+        (pr.head.sha === run.head_sha || pr.merge_commit_sha === run.head_sha),
+    )
+    if (matches.length === 1) source = matches[0].merge_commit_sha
+  }
+  if (!source || !ancestor(source, 'origin/main')) throw Error('无法核实原运行在 main 上的发布提交')
+  return source
+}
+
 export function functional(file, name) {
   return (
     !/(?:^|\/)(?:vitest|playwright|eslint|prettier)\.config\./.test(file) &&
