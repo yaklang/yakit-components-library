@@ -122,7 +122,7 @@ test('manual dispatch reaches the branch check before checkout and reports an in
   const route = jobs.get('route')
   assert.match(
     route,
-    /^    if: github\.event_name == 'workflow_dispatch' \|\| github\.event\.pull_request\.merged == true$/m,
+    /^    if: github\.event_name == 'workflow_dispatch' \|\| \(github\.event_name == 'push' && !github\.event\.deleted\)$/m,
   )
   const beforeCheckout = route.split('uses: actions/checkout@')[0]
   assert.match(beforeCheckout, /id: manual_ref\n\s+if: github\.event_name == 'workflow_dispatch'/)
