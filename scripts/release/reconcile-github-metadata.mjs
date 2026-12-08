@@ -77,7 +77,7 @@ try {
 if (!release) {
   release = await github('POST', '/releases', {
     make_latest: 'legacy',
-    body: notes || `Automated release for ${packageName}@${packageVersion}.`,
+    body: notes ?? `Automated release for ${packageName}@${packageVersion}.`,
     draft: false,
     generate_release_notes: false,
     name: tag,
@@ -86,7 +86,7 @@ if (!release) {
   })
 } else if (release.tag_name !== tag) {
   throw new Error('existing GitHub release has conflicting tag metadata')
-} else if (notes && release.body !== notes) {
+} else if (notes !== undefined && release.body !== notes) {
   release = await github('PATCH', `/releases/${release.id}`, { body: notes })
 }
 

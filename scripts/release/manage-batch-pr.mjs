@@ -5,6 +5,8 @@ import { stableVersion } from './stable-version.mjs'
 import { ordinary, pendingNotes } from './batch-route.mjs'
 import {
   api,
+  changesetSource,
+  recordedPRs,
   sourcePRs,
   managedBranch,
   directory,
@@ -15,7 +17,6 @@ import {
   read,
   runLink,
   scopeFile,
-  tagCommit,
 } from './batch-state.mjs'
 
 function renderNote(note, releases) {
@@ -66,9 +67,16 @@ export async function prepareReviewedBatch(work, base, pr) {
   const restore = new Map()
   const additions = new Map()
   const levels = new Map()
+  const sources = new Map(work.names.map((name) => [name, []]))
+  const prCache = new Map()
   for (const note of await pendingNotes()) {
     const file = '.changeset/' + note.id + '.md'
     const { bump, frozen, remaining } = splitNote(note, work)
+    const consumed = [...bump, ...frozen].filter((r) => r.type !== 'none')
+    if (consumed.length) {
+      const source = changesetSource(note.id, base)
+      for (const r of consumed) sources.get(r.name).push(source)
+    }
     for (const r of frozen) {
       additions.set(r.name, [...(additions.get(r.name) || []), note.summary])
       levels.set(r.name, [...(levels.get(r.name) || []), r.type])
@@ -103,11 +111,13 @@ export async function prepareReviewedBatch(work, base, pr) {
   for (const { name, version } of scope) {
     const frozen = work.frozen.includes(name)
     const prev = manifestAt(base, name).version
-    const start = frozen ? previous.base : tagCommit(name, prev)
-    const prs = sourcePRs(name, start, base, frozen ? previous.details[name].prs : [])
+    const prior = frozen ? previous.details[name] : undefined
+    const changesets = [...(prior?.changesets ?? []), ...sources.get(name)]
+    const oldPRs = recordedPRs(work.source, name, prior)
+    const prs = sourcePRs(changesets, base, oldPRs, prCache)
     const entries = additions.get(name) || []
     if (frozen) {
-      const old = new Set(previous.details[name].prs.map((p) => p.number))
+      const old = new Set(oldPRs.map((p) => p.number))
       entries.push(...prs.filter((p) => !old.has(p.number)).map((p) => p.title + ' (#' + p.number + ')'))
     }
     if (entries.length) {
@@ -116,6 +126,7 @@ export async function prepareReviewedBatch(work, base, pr) {
     }
     details[name] = {
       previous: frozen ? previous.details[name].previous : prev,
+      changesets,
       prs,
       notes: changelogSection(name, version),
     }

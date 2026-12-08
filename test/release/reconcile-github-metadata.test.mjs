@@ -44,4 +44,7 @@ test('a rerun adds missing PRs to the existing release body and skips an unchang
   delete process.env.RELEASE_NOTES
   await import('../../scripts/release/reconcile-github-metadata.mjs?no-notes')
   assert.equal(updates.length, 1)
+  process.env.RELEASE_NOTES = ''
+  await import('../../scripts/release/reconcile-github-metadata.mjs?empty-list')
+  assert.deepEqual(updates.at(-1), { body: '' })
 })

@@ -8,6 +8,8 @@ import { prepareReviewedBatch } from '../../scripts/release/manage-batch-pr.mjs'
 import { attach, finishReleasePages } from '../../scripts/release/finish-batch-release.mjs'
 import {
   anchor,
+  changesetSource,
+  sourcePRs,
   directory,
   git,
   ICONS,
@@ -61,15 +63,50 @@ function releaseRepository(t) {
     })
     write(directory(name) + '/CHANGELOG.md', '# Changes\n\n## 0.2.9\n\n- Previous changes.\n')
   }
+  const oldPath = process.env.PATH
+  const oldRepo = process.env.GITHUB_REPOSITORY
+  const repository = { full_name: 'example/library' }
+  process.env.PATH = path.resolve('.git') + path.delimiter + oldPath
+  process.env.GITHUB_REPOSITORY = repository.full_name
+  t.after(() => {
+    process.env.PATH = oldPath
+    if (oldRepo === undefined) delete process.env.GITHUB_REPOSITORY
+    else process.env.GITHUB_REPOSITORY = oldRepo
+  })
+  writeFileSync(
+    '.git/gh',
+    `#!/usr/bin/env node
+const fs = require('node:fs')
+const sha = process.argv[3].match(/[/]commits[/]([0-9a-f]{40})[/]pulls[?]/)[1]
+fs.appendFileSync('.git/lookups', sha + '\\n')
+process.stdout.write(JSON.stringify([JSON.parse(fs.readFileSync('.git/prs.json'))[sha] ?? []]))
+`,
+    { mode: 0o755 },
+  )
+  const responses = {}
+  const respond = (sha, ...prs) => {
+    responses[sha] = prs
+    write('.git/prs.json', responses)
+  }
+  const associate = (sha, number, title, merged = sha) =>
+    respond(sha, {
+      number,
+      title,
+      base: { ref: 'main', repo: repository },
+      head: { ref: 'feature' },
+      merged_at: '2026-01-01',
+      merge_commit_sha: merged,
+    })
+  write('.git/prs.json', responses)
   const base = commit('published pair')
   for (const name of [UI, ICONS]) git('tag', name + '@0.2.9', base)
   const changeset = (id, name, type, summary) =>
     write('.changeset/' + id + '.md', '---\n"' + name + '": ' + type + '\n---\n\n' + summary + '\n')
-  return { changeset, commit, base }
+  return { changeset, commit, base, respond, associate }
 }
 
 test('a push uses the exact main merge, while an old squash run resolves its bot PR head', (t) => {
-  const { base, commit } = releaseRepository(t)
+  const { base, commit, respond } = releaseRepository(t)
   writeFileSync('README.md', 'squashed release')
   const merged = commit('Version Packages')
   git('update-ref', 'refs/remotes/origin/main', merged)
@@ -90,35 +127,23 @@ test('a push uses the exact main merge, while an old squash run resolves its bot
     head_branch: branch,
     head_sha: pr.head.sha,
   }
-  const gh = path.resolve('.git', 'gh')
-  writeFileSync(gh, "#!/usr/bin/env node\nprocess.stdout.write(require('node:fs').readFileSync('.git/prs.json'))\n", {
-    mode: 0o755,
-  })
-  const oldPath = process.env.PATH
-  const oldRepo = process.env.GITHUB_REPOSITORY
-  process.env.PATH = path.dirname(gh) + path.delimiter + oldPath
-  process.env.GITHUB_REPOSITORY = repository.full_name
-  t.after(() => {
-    process.env.PATH = oldPath
-    if (oldRepo === undefined) delete process.env.GITHUB_REPOSITORY
-    else process.env.GITHUB_REPOSITORY = oldRepo
-  })
-  const respond = (...prs) => writeFileSync('.git/prs.json', JSON.stringify([prs]))
-  respond(pr, { ...pr, merged_at: null }, { ...pr, base: { ref: 'other', repo: repository } })
+  const candidates = [pr, { ...pr, merged_at: null }, { ...pr, base: { ref: 'other', repo: repository } }]
+  respond(merged, ...candidates)
+  respond(pr.head.sha, ...candidates)
   assert.equal(pushedPR(merged).number, 85)
   assert.equal(pushedPR(base), undefined)
   assert.equal(releaseRunSource(run), merged)
   assert.equal(releaseRunSource({ ...run, event: 'push', head_branch: 'main', head_sha: merged }), merged)
   assert.throws(() => releaseRunSource({ ...run, head_branch: 'other' }), /无法核实/)
-  respond({ ...pr, user: { login: 'contributor' } })
+  respond(pr.head.sha, { ...pr, user: { login: 'contributor' } })
   assert.throws(() => releaseRunSource(run), /无法核实/)
-  respond(pr, { ...pr, number: 86 })
+  respond(merged, pr, { ...pr, number: 86 })
   assert.throws(() => pushedPR(merged), /唯一/)
 })
 
 for (const strategy of ['merge', 'squash', 'rebase']) {
   test(strategy + ' uses outstanding notes on latest main even when the event checkout is older', async (t) => {
-    const { changeset, commit, base } = releaseRepository(t)
+    const { changeset, commit, base, associate } = releaseRepository(t)
     git('switch', '-qc', 'feature')
     changeset('button', UI, 'patch', 'Fix button')
     commit('add a UI changeset')
@@ -138,6 +163,10 @@ for (const strategy of ['merge', 'squash', 'rebase']) {
       git('merge', '--no-ff', '-qm', 'merge feature', 'feature')
     }
     const merged = git('rev-parse', 'main')
+    const source = changesetSource('button', merged)
+    assert.equal(source.commit, strategy === 'rebase' ? git('rev-parse', merged + '^') : merged)
+    associate(source.commit, 7, 'Add button', merged)
+    assert.deepEqual(sourcePRs([source], merged), [{ number: 7, title: 'Add button' }])
     git('update-ref', 'refs/remotes/origin/main', merged)
     git('switch', '--detach', base)
     assert.deepEqual(await ordinary(), [{ kind: 'version', names: [UI], frozen: [] }])
@@ -272,35 +301,36 @@ test('Icons source drift leaves UI-only recovery fresh; a joint recovery must re
   assert.equal(isBatchStale({ ...batch, scope: [...batch.scope, { name: ICONS }] }, parent), true)
 })
 
-test('release finalization finds a package PR that GitHub did not return when preparing the batch', async (t) => {
-  const { changeset, commit } = releaseRepository(t)
+test('a shared changeset keeps its origin when one package consumes it before the other', async (t) => {
+  const { commit, associate } = releaseRepository(t)
+  writeFileSync('.changeset/shared.md', `---\n"${UI}": minor\n"${ICONS}": patch\n---\n\nShared feature\n`)
+  const origin = commit('shared note')
+  associate(origin, 21, 'Shared feature')
+  const prepare = (name, base) => prepareReviewedBatch({ kind: 'version', names: [name], frozen: [] }, base)
+  const ui = await prepare(UI, origin)
+  const partial = commit('consume UI and keep Icons')
+  const icons = await prepare(ICONS, partial)
+  for (const detail of [ui.details[UI], icons.details[ICONS]]) {
+    assert.deepEqual(detail.changesets, [{ id: 'shared', commit: origin }])
+    assert.deepEqual(detail.prs, [{ number: 21, title: 'Shared feature' }])
+  }
+})
+
+test('finalization retries only the consumed changeset sources, including a later note-only PR', async (t) => {
+  const { changeset, commit, associate } = releaseRepository(t)
   const source = directory(UI) + '/button.ts'
   writeFileSync(source, 'export const button = 1')
-  const button = commit('button before release preparation')
-  writeFileSync(directory(ICONS) + '/icon.ts', 'export const icon = 1')
-  commit('icons outside the UI release')
+  commit('button implementation without changeset')
+  changeset('icons', ICONS, 'minor', 'Independent icons')
+  const icons = commit('icons outside the UI release')
+  associate(icons, 43, 'Independent icons')
   changeset('button', UI, 'minor', 'Button update')
-  const base = commit('record release note')
-
-  // Stand in for "gh api commits/<sha>/pulls". Unexpected lookups (including Icons) fail the test.
-  const gh = path.resolve('.git', 'gh')
-  writeFileSync(
-    gh,
-    `#!/usr/bin/env node
-const fs = require('node:fs')
-if (!process.argv[3].includes('/commits/${button}/pulls?')) process.exit(1)
-process.stdout.write(fs.readFileSync('.git/prs.json'))
-`,
-    { mode: 0o755 },
-  )
-  const oldPath = process.env.PATH
-  process.env.PATH = path.dirname(gh) + path.delimiter + oldPath
-  t.after(() => {
-    process.env.PATH = oldPath
-  })
-  writeFileSync('.git/prs.json', '[[]]')
+  changeset('button-more', UI, 'patch', 'More button changes')
+  const base = commit('record release notes')
   const batch = await prepareReviewedBatch({ kind: 'version', names: [UI], frozen: [] }, base)
   assert.deepEqual(batch.details[UI].prs, [])
+  assert.deepEqual(readFileSync('.git/lookups', 'utf8').trim().split('\n'), [base])
+  assert.equal(existsSync('.changeset/icons.md'), true)
   const released = commit('Version Packages')
   git('tag', UI + '@0.3.0', released)
   writeFileSync(source, 'export const button = 2')
@@ -319,44 +349,35 @@ process.stdout.write(fs.readFileSync('.git/prs.json'))
       () => {},
     )
   await finish()
-  assert.doesNotMatch(body, /#42/)
-  writeFileSync(
-    '.git/prs.json',
-    JSON.stringify([
-      [
-        {
-          number: 42,
-          title: 'Fix button',
-          base: { ref: 'main' },
-          head: { ref: 'fix/button' },
-          merged_at: '2026-01-01T00:00:00Z',
-          merge_commit_sha: button,
-        },
-      ],
-    ]),
-  )
+  assert.equal(body, '')
+  associate(base, 42, 'Fix button')
   await finish()
-  assert.match(body, /#42 Fix button/)
+  assert.equal(body, '- #42 Fix button')
+  assert.deepEqual(new Set(readFileSync('.git/lookups', 'utf8').trim().split('\n')), new Set([base]))
 })
 
 test('UI recovery recreates the missing original Icons release and attaches the repaired ZIP to both pages', async (t) => {
-  const { changeset, commit } = releaseRepository(t)
+  const { changeset, commit, associate } = releaseRepository(t)
   changeset('button', UI, 'minor', 'New button')
+  const button = commit('UI feature')
+  associate(button, 11, 'New button')
   changeset('icons', ICONS, 'patch', 'Original icons')
   const base = commit('changesets')
+  associate(base, 12, 'Original icons')
   await prepareReviewedBatch({ kind: 'version', names: [ICONS, UI], frozen: [] }, base)
   const original = commit('Version Packages')
   const iconsTag = ICONS + '@0.2.10'
   git('tag', iconsTag, original)
 
-  const repair = async (source, text) => {
+  const repair = async (source, text, number) => {
     changeset('repair', UI, 'patch', text)
     const head = commit(text)
+    associate(head, number, text)
     await prepareReviewedBatch({ kind: 'recovery', run: '99', source, names: [UI], frozen: [UI] }, head)
     return commit('reviewed UI recovery')
   }
-  const first = await repair(original, 'Repair button')
-  const fixed = await repair(first, 'Final UI fix')
+  const first = await repair(original, 'Repair button', 13)
+  const fixed = await repair(first, 'Final UI fix', 14)
   const uiTag = UI + '@0.3.0'
   git('tag', uiTag, fixed)
 
@@ -389,10 +410,9 @@ test('UI recovery recreates the missing original Icons release and attaches the 
     [uiTag, iconsTag].map((tag) => ({ tag, file: 'repaired.zip', source: fixed })),
   )
   assert.equal(pages.get(iconsTag).sha, original)
-  assert.match(pages.get(iconsTag).body, /Original icons/)
-  assert.doesNotMatch(pages.get(iconsTag).body, /button|Final UI fix/)
+  assert.equal(pages.get(iconsTag).body, '- #12 Original icons')
   assert.equal(pages.get(uiTag).sha, fixed)
-  assert.match(pages.get(uiTag).body, /Final UI fix/)
+  assert.equal(pages.get(uiTag).body, '- #11 New button\n- #13 Repair button\n- #14 Final UI fix')
 
   git('tag', '-f', iconsTag, fixed)
   await assert.rejects(finish(), /tag 指向不同提交/)
