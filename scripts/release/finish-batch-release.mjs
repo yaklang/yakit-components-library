@@ -1,26 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
-import {
-  ancestor,
-  anchor,
-  manifestAt,
-  sourcePRs,
-  api,
-  directory,
-  env,
-  git,
-  planFile,
-  record,
-  tagCommit,
-} from './batch-state.mjs'
+import { ancestor, recordedPRs, sourcePRs, api, env, git, planFile, record, tagCommit } from './batch-state.mjs'
 import { evidence, verified } from './prepare-batch.mjs'
 import { checkedFile } from './storybook-release.mjs'
 
-export function packageNotes(detail) {
-  const prs = [...new Map(detail.prs.map((p) => [p.number, p])).values()]
-  return [detail.notes, prs.length && '### 相关 PR\n\n' + prs.map((p) => '- #' + p.number + ' ' + p.title).join('\n')]
-    .filter(Boolean)
-    .join('\n\n')
+export function packageNotes(prs) {
+  return prs.map((pr) => '- #' + pr.number + ' ' + pr.title).join('\n')
 }
 const assets = {
   get: (tag) => api('releases/tags/' + encodeURIComponent(tag)).assets,
@@ -83,24 +68,7 @@ function releaseMetadata({ name, version, sha, batch }) {
     if (state?.phase !== 'published' || state.source !== sha) throw Error('缺少该包的 npm 成功记录：' + tag)
   }
   const detail = batch?.details[name]
-  let notes = detail?.notes
-  // Include package changes merged before the release PR was prepared.
-  let base = detail && tagCommit(name, detail.previous)
-  if (!detail) {
-    notes = git('show', sha + ':' + directory(name) + '/CHANGELOG.md')
-      .split(/^## /m)
-      .find((s) => s.startsWith(version + '\n'))
-      ?.slice(version.length)
-      .trim()
-    const first = anchor(sha, name, version)
-    const parent = first + '^1'
-    const old =
-      git('rev-list', '--parents', '-1', first).includes(' ') &&
-      git('ls-tree', parent, '--', directory(name) + '/package.json')
-    base = old && tagCommit(name, manifestAt(parent, name).version)
-  }
-  const body = packageNotes({ notes, prs: sourcePRs(name, base, sha, detail?.prs) })
-  if (!body) throw Error('缺少该版本的发布说明：' + tag)
+  const body = detail && packageNotes(sourcePRs(detail.changesets ?? [], batch.base, recordedPRs(sha, name, detail)))
   return { name, version, tag, sha, body }
 }
 

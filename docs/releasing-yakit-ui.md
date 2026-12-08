@@ -8,7 +8,7 @@
 2. **合并功能 PR。** 主分支收到推送后，发布工作流按提交号查找合入 `main` 的 PR。直接推送且没有对应 PR 时跳过发布。普通 PR 合入后，CI 检查最新 `main` 上所有待处理的 changeset。即使这次只改 README，只要还有包要升版，就创建或更新对应的发布 PR。普通合并、Squash 和 Rebase 都按这条规则处理。若有失败版本，CI 按下文的恢复规则分配 changeset。
 3. **审核并合并发布 PR。** 核对每个包的版本、CHANGELOG、相关 PR 和已消耗的 changeset。CI 把包名和版本写入 `.changeset/release-plan.json`。发布时从合并提交读取清单，并核对同一包前一正式版本的远端 tag。
 4. **测试、打包、验包。** CI 运行目标包已有的检查，在干净项目安装待发布的 npm 安装包，并构建和验证离线 Storybook。整批验证通过后才发 npm。只发 UI 时，CI 读取一次 npm 上 Icons 的 `latest`，在构建、测试、打包和 Storybook 中使用同一份已校验的安装包。UI 的 npm 依赖写入这次选定的具体版本。
-5. **发布并创建 Release。** 双包同发时先发 Icons，成功后再发 UI。Icons 失败会阻止 UI 发包；如果 Icons 成功、UI 失败，Icons 可以先获得自己的 tag、Release 和附件。每个 Release 的正文只列与该包相关的 PR。
+5. **发布并创建 Release。** 双包同发时先发 Icons，成功后再发 UI。Icons 失败会阻止 UI 发包；如果 Icons 成功、UI 失败，Icons 可以先获得自己的 tag、Release 和附件。每个 GitHub Release 的正文只列 PR 编号和标题。CI 按本次实际消耗的 changeset，查找将该说明引入 `main` 的 PR。一个 PR 写了多份说明也只列一次；一份说明给 UI 和 Icons 都指定了升级级别，就在各自发布时分别计入。单独补写说明时会列补说明的 PR。直接提交的说明没有对应 PR，列表中就没有这一项。恢复发布沿用原批次的记录，再加上本次新消耗的说明。
 
 `npm publish` 返回退出码 0 即进入 GitHub 收尾流程。发布前已经验证过安装包；发布后如需确认用户能安装新版，由维护者手动验证。只有发布结果不确定时，CI 才向 npm 核对该版本和安装包的完整性。
 

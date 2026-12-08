@@ -158,13 +158,6 @@ export function releaseRunSource(run) {
   return source
 }
 
-export function functional(file, name) {
-  return (
-    !/(?:^|\/)(?:vitest|playwright|eslint|prettier)\.config\./.test(file) &&
-    file.startsWith(directory(name) + '/') &&
-    !/(^|\/)(__tests__|tests?|scripts)\/|(?:\.test|\.spec)\.|\/(?:CHANGELOG|README)\.md$/.test(file)
-  )
-}
 // Inputs shared by build-and-test and verify-artifacts, including helpers those jobs import.
 // Keep npm sending and GitHub finalization outside this list: their repairs reuse the verified package.
 const sharedBuildFiles = new Set([
@@ -230,21 +223,52 @@ export function selectArtifact(artifacts, run, id) {
   return live[0]
 }
 
-// Walk first-parent merges so a later changeset-only PR also picks up the original code PR.
-export function sourcePRs(name, base, head, previous = []) {
-  const result = new Map(previous.map((p) => [p.number, p]))
-  const commits = lines(git('rev-list', '--first-parent', '--reverse', ...(base ? [base + '..' + head] : [head])))
-  for (const sha of commits) {
-    const files = git('rev-list', '--parents', '-1', sha).includes(' ')
-      ? lines(git('diff', '--name-only', sha + '^1', sha))
-      : lines(git('ls-tree', '-r', '--name-only', sha))
-    if (!files.some((f) => functional(f, name)) || files.includes(planFile)) continue
-    for (const pr of api('commits/' + sha + '/pulls?per_page=100', null, { pages: true }).flat()) {
-      if (pr.base.ref === 'main' && pr.merged_at && pr.merge_commit_sha === sha && !isManagedBranch(pr.head.ref))
-        result.set(pr.number, { number: pr.number, title: pr.title })
+// The UI 0.3.0 plan predates changeset provenance. #84 restored pending notes
+// and grouped older component PRs. The UI page lists UI and offline Storybook
+// work. Icon artwork, renames and icon-package restructuring belong on Icons releases.
+export function recordedPRs(source, name, detail) {
+  const prs = detail?.prs ?? []
+  if (name !== UI || source !== 'eb1350d325a7f5a011d411312c03b356cfce7a50') return prs
+  const reviewed = new Set([46, 49, 51, 52, 53, 55, 56, 58, 60, 64, 69, 70, 76, 84])
+  return prs.filter((pr) => reviewed.has(pr.number))
+}
+
+export function changesetSource(id, base) {
+  // On main a normal merge introduces the path in its first-parent diff.
+  // Disable rename detection so a newly named note has an introduction too.
+  const commit = git(
+    'log',
+    '--first-parent',
+    '--no-renames',
+    '--diff-filter=A',
+    '-1',
+    '--format=%H',
+    base,
+    '--',
+    ':(literal).changeset/' + id + '.md',
+  )
+  if (!commit) throw Error('找不到 changeset 的来源提交：' + id)
+  return { id, commit }
+}
+
+export function sourcePRs(sources, base, previous = [], cache = new Map()) {
+  const result = new Map(previous.map((pr) => [pr.number, pr]))
+  for (const { commit } of sources) {
+    if (!cache.has(commit)) {
+      const prs = mergedPRsForCommit(commit).filter((pr) => !isManagedBranch(pr.head.ref))
+      let matches = prs.filter((pr) => pr.merge_commit_sha === commit)
+      // Rebase-and-merge can introduce the note before the PR's last commit.
+      if (!matches.length && prs.length) {
+        const later = new Set(lines(git('rev-list', '--first-parent', commit + '..' + base)))
+        matches = prs.filter((pr) => later.has(pr.merge_commit_sha))
+      }
+      if (matches.length > 1) throw Error('无法唯一确定 changeset 的来源 PR：' + commit)
+      cache.set(commit, matches[0])
     }
+    const pr = cache.get(commit)
+    if (pr) result.set(pr.number, { number: pr.number, title: pr.title })
   }
-  return [...result.values()]
+  return [...result.values()].sort((a, b) => a.number - b.number)
 }
 
 export function changedBuildJobs(base, head, files) {

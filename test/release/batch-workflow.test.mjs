@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { allocate } from '../../scripts/release/batch-route.mjs'
-import { ICONS, UI, selectArtifact } from '../../scripts/release/batch-state.mjs'
+import { ICONS, UI, recordedPRs, selectArtifact } from '../../scripts/release/batch-state.mjs'
 import { addToChangelog, batchVersion, splitNote } from '../../scripts/release/manage-batch-pr.mjs'
 import { confirm, outcome, resumePhase, sendOnce } from '../../scripts/release/send-batch-package.mjs'
 import { attach, packageNotes } from '../../scripts/release/finish-batch-release.mjs'
@@ -100,10 +100,19 @@ test('artifact selection checks run, expiry and ambiguity', () => {
   assert.throws(() => selectArtifact([{ ...artifact, expired: true }], '99', '1'), /过期/)
   assert.throws(() => selectArtifact([artifact], '98', '1'), /未生成/)
 })
-test('release body deduplicates PRs from the package-specific list', () => {
+test('release body shows only the package PR list', () => {
   const pr = { number: 77, title: 'Icons fix' }
-  const notes = packageNotes({ notes: 'icons changes', prs: [pr, pr] })
-  assert.equal(notes.match(/#77/g).length, 1)
+  assert.equal(packageNotes([pr]), '- #77 Icons fix')
+})
+test('UI 0.3.0 reconciliation excludes the historical icon PRs only for that release', () => {
+  const sha = 'eb1350d325a7f5a011d411312c03b356cfce7a50'
+  const detail = { prs: [32, 38, 45, 46, 54, 60, 71, 76, 84].map((number) => ({ number })) }
+  assert.deepEqual(
+    recordedPRs(sha, UI, detail).map((pr) => pr.number),
+    [46, 60, 76, 84],
+  )
+  assert.deepEqual(recordedPRs(sha, ICONS, detail), detail.prs)
+  assert.deepEqual(recordedPRs('another-release', UI, detail), detail.prs)
 })
 test('only the two ordered send jobs receive npm authority and both require verified files', () => {
   const wf = readFileSync(new URL('../../.github/workflows/publish.yml', import.meta.url), 'utf8')
