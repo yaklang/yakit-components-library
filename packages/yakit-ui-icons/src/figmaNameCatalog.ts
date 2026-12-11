@@ -2721,6 +2721,27 @@ export const figmaIconNameCatalog = [
     sourceStatus: 'current',
   },
   {
+    exportName: 'ImageDone02Outlined',
+    figmaName: 'Outline/image-done-02',
+    family: 'outline',
+    sourceNodeId: '159054:15127',
+    sourceStatus: 'current',
+  },
+  {
+    exportName: 'ImageNotFound01Outlined',
+    figmaName: 'Outline/image-not-found-01',
+    family: 'outline',
+    sourceNodeId: '159054:15128',
+    sourceStatus: 'current',
+  },
+  {
+    exportName: 'WebFuzzerOutlined',
+    figmaName: 'Outline/Web Fuzzer',
+    family: 'outline',
+    sourceNodeId: '159059:1964',
+    sourceStatus: 'current',
+  },
+  {
     exportName: 'MailSolid',
     figmaName: 'Solid/Mail',
     family: 'solid',
@@ -4475,6 +4496,13 @@ export const figmaIconNameCatalog = [
     figmaName: 'Solid/Pill',
     family: 'solid',
     sourceNodeId: '37831:7379',
+    sourceStatus: 'current',
+  },
+  {
+    exportName: 'WebFuzzerSolid',
+    figmaName: 'Solid/Web Fuzzer',
+    family: 'solid',
+    sourceNodeId: '159059:2012',
     sourceStatus: 'current',
   },
   {

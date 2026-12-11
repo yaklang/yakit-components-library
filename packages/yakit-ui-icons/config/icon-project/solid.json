@@ -1029,6 +1029,10 @@
       "exportName": "ParkAboveSolid",
       "file": "solid/46709-8109.svg",
       "catalogStatus": "supplement"
+    },
+    "159059:2012": {
+      "exportName": "WebFuzzerSolid",
+      "file": "solid/159059-2012.svg"
     }
   },
   "rules": {}
