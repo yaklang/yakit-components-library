@@ -33,3 +33,19 @@ export async function checkedFile(directory, filename, sha256) {
     throw new Error(`Artifact checksum mismatch: ${filename}`)
   return file
 }
+
+export function storybookAppManifest(pair) {
+  const ui = pair.find((item) => item.name === UI)
+  const icons = pair.find((item) => item.name === ICONS)
+  // An Icons-only release pairs the candidate tarball with the published UI baseline, whose
+  // exact dependency still points at the previous Icons version. npm would install that nested
+  // copy next to the candidate; pin the baseline to the candidate tarball so the offline
+  // gallery keeps a single Icons package.
+  const iconsOnly = Boolean(icons?.released && ui && !ui.released)
+  return {
+    name: 'offline-storybook',
+    private: true,
+    type: 'module',
+    ...(iconsOnly ? { overrides: { [ICONS]: '$' + ICONS } } : {}),
+  }
+}
