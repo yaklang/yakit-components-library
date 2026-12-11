@@ -1566,6 +1566,18 @@
     "159022:1994": {
       "exportName": "CVEOutlined",
       "file": "outline/159022-1994.svg"
+    },
+    "159054:15127": {
+      "exportName": "ImageDone02Outlined",
+      "file": "outline/159054-15127.svg"
+    },
+    "159054:15128": {
+      "exportName": "ImageNotFound01Outlined",
+      "file": "outline/159054-15128.svg"
+    },
+    "159059:1964": {
+      "exportName": "WebFuzzerOutlined",
+      "file": "outline/159059-1964.svg"
     }
   },
   "rules": {

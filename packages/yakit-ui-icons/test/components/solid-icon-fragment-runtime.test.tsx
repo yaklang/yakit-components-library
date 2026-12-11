@@ -31,7 +31,7 @@ describe('Solid fragment runtime ownership', () => {
     expectOwnedFragments(render(repeatedFragments), 4)
   })
 
-  it('keeps all 256 registry sources owner-local when the whole family is mounted twice', () => {
+  it('keeps every solid registry source owner-local when the whole family is mounted twice', () => {
     const container = render(
       <StrictMode>
         {[0, 1].flatMap((copy) =>
@@ -39,7 +39,7 @@ describe('Solid fragment runtime ownership', () => {
         )}
       </StrictMode>,
     )
-    expect(container.querySelectorAll('svg')).toHaveLength(512)
+    expect(container.querySelectorAll('svg')).toHaveLength(solidIconRegistry.length * 2)
     expectOwnedFragments(container, 4)
   })
 

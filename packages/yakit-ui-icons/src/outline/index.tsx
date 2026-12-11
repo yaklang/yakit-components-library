@@ -388,6 +388,9 @@ import StoreOutlinedSvg from './158996-1942.svg?react'
 import PortOutlinedSvg from './158999-2005.svg?react'
 import FileTextOutlinedSvg from './159017-148678.svg?react'
 import CVEOutlinedSvg from './159022-1994.svg?react'
+import ImageDone02OutlinedSvg from './159054-15127.svg?react'
+import ImageNotFound01OutlinedSvg from './159054-15128.svg?react'
+import WebFuzzerOutlinedSvg from './159059-1964.svg?react'
 export const MailOutlined = createIcon(MailOutlinedSvg, 'MailOutlined')
 export const LocationMarkerOutlined = createIcon(LocationMarkerOutlinedSvg, 'LocationMarkerOutlined')
 export const ColorSwatchOutlined = createIcon(ColorSwatchOutlinedSvg, 'ColorSwatchOutlined')
@@ -787,3 +790,6 @@ export const StoreOutlined = createIcon(StoreOutlinedSvg, 'StoreOutlined')
 export const PortOutlined = createIcon(PortOutlinedSvg, 'PortOutlined')
 export const FileTextOutlined = createIcon(FileTextOutlinedSvg, 'FileTextOutlined')
 export const CVEOutlined = createIcon(CVEOutlinedSvg, 'CVEOutlined')
+export const ImageDone02Outlined = createIcon(ImageDone02OutlinedSvg, 'ImageDone02Outlined')
+export const ImageNotFound01Outlined = createIcon(ImageNotFound01OutlinedSvg, 'ImageNotFound01Outlined')
+export const WebFuzzerOutlined = createIcon(WebFuzzerOutlinedSvg, 'WebFuzzerOutlined')

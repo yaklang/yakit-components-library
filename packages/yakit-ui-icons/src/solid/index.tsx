@@ -257,6 +257,7 @@ import ParkLeftSolidSvg from './4936-115790.svg?react'
 import ParkRightSolidSvg from './4936-115789.svg?react'
 import ParkBelowSolidSvg from './4936-115788.svg?react'
 import ParkAboveSolidSvg from './46709-8109.svg?react'
+import WebFuzzerSolidSvg from './159059-2012.svg?react'
 export const MailSolid = createIcon(MailSolidSvg, 'MailSolid')
 export const LocationMarkerSolid = createIcon(LocationMarkerSolidSvg, 'LocationMarkerSolid')
 export const ColorSwatchSolid = createIcon(ColorSwatchSolidSvg, 'ColorSwatchSolid')
@@ -513,3 +514,4 @@ export const ParkLeftSolid = createIcon(ParkLeftSolidSvg, 'ParkLeftSolid')
 export const ParkRightSolid = createIcon(ParkRightSolidSvg, 'ParkRightSolid')
 export const ParkBelowSolid = createIcon(ParkBelowSolidSvg, 'ParkBelowSolid')
 export const ParkAboveSolid = createIcon(ParkAboveSolidSvg, 'ParkAboveSolid')
+export const WebFuzzerSolid = createIcon(WebFuzzerSolidSvg, 'WebFuzzerSolid')

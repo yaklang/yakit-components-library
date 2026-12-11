@@ -33,3 +33,5 @@ packages/yakit-ui/test-results/
 *.sw?
 /.omx/
 storybook/storybook-static/
+.mimosa/
+.history/
