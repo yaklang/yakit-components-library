@@ -4,7 +4,13 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { checkedFile, documentationPlan, UI, ICONS } from '../../scripts/release/storybook-release.mjs'
+import {
+  checkedFile,
+  documentationPlan,
+  storybookAppManifest,
+  UI,
+  ICONS,
+} from '../../scripts/release/storybook-release.mjs'
 
 for (const batch of [[UI], [ICONS], [UI, ICONS]]) {
   test(`prepare the verified Storybook version pair for ${batch.join(' + ')}`, async (t) => {
@@ -38,5 +44,32 @@ for (const batch of [[UI], [ICONS], [UI, ICONS]]) {
     assert.equal(await checkedFile(folder, filename, sha256), path.join(folder, filename))
     await writeFile(path.join(folder, filename), 'changed')
     await assert.rejects(checkedFile(folder, filename, sha256), /checksum mismatch/)
+  })
+}
+
+test('pins the published UI baseline to the candidate Icons tarball for Icons-only releases', () => {
+  const pair = [
+    { name: UI, version: '0.3.0', released: false },
+    { name: ICONS, version: '0.3.7', released: true },
+  ]
+  assert.deepEqual(storybookAppManifest(pair), {
+    name: 'offline-storybook',
+    private: true,
+    type: 'module',
+    overrides: { [ICONS]: '$' + ICONS },
+  })
+})
+
+for (const released of [[UI], [UI, ICONS]]) {
+  test(`keeps the Icons dependency untouched when UI is released with ${released.join(' + ')}`, () => {
+    const pair = [
+      { name: UI, version: '0.3.1', released: true },
+      { name: ICONS, version: '0.3.7', released: released.includes(ICONS) },
+    ]
+    assert.deepEqual(storybookAppManifest(pair), {
+      name: 'offline-storybook',
+      private: true,
+      type: 'module',
+    })
   })
 }

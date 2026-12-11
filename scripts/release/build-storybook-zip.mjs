@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from '
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { checkedFile, documentationPlan, UI, ICONS } from './storybook-release.mjs'
+import { checkedFile, documentationPlan, storybookAppManifest, UI, ICONS } from './storybook-release.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
 const docs = path.join(root, 'storybook')
@@ -71,14 +71,7 @@ try {
   await cp(path.join(docs, 'tsconfig.json'), path.join(app, 'tsconfig.json'))
   const tarballs = await Promise.all(pair.map((item) => checkedFile(directory, item.filename, item.sha256)))
   const toolManifest = JSON.parse(await readFile(path.join(docs, 'package.json'), 'utf8'))
-  await writeFile(
-    path.join(app, 'package.json'),
-    JSON.stringify({
-      name: 'offline-storybook',
-      private: true,
-      type: 'module',
-    }),
-  )
+  await writeFile(path.join(app, 'package.json'), JSON.stringify(storybookAppManifest(pair)))
   await writeFile(path.join(stage, 'empty.npmrc'), '')
   execFileSync(
     'npm',
