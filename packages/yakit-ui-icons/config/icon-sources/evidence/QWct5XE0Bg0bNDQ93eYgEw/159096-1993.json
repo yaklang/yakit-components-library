@@ -1,0 +1,26 @@
+{
+  "captured": {
+    "source": {
+      "format": "local-fig/fig-kiwi",
+      "fileName": "Yakit Design System V1.0.1.fig",
+      "sourceExportedAt": "2026-12-17T07:26:05.320Z",
+      "canvasSha256": "c345c165086fda08dd11081fe07f27fe1ac30bb412e4d40124d312a13668363c",
+      "nodeId": "159096:1993",
+      "groupNodeId": "46824:1930"
+    },
+    "extraction": {
+      "sourceNodeId": "159096:1991",
+      "vectorNetworkBlob": 45726,
+      "strokeGeometryBlob": 45727,
+      "transform": {
+        "m00": 1,
+        "m01": 0,
+        "m02": 4,
+        "m10": 0,
+        "m11": 1,
+        "m12": 1.99951171875
+      },
+      "method": "Centerline paths from vector network vertices and tangents, checked against the stored stroke geometry."
+    }
+  }
+}

@@ -1578,6 +1578,18 @@
     "159059:1964": {
       "exportName": "WebFuzzerOutlined",
       "file": "outline/159059-1964.svg"
+    },
+    "159095:1983": {
+      "exportName": "FileJson2Outlined",
+      "file": "outline/159095-1983.svg"
+    },
+    "159096:1993": {
+      "exportName": "PrivacyOutlined",
+      "file": "outline/159096-1993.svg"
+    },
+    "159098:1933": {
+      "exportName": "ClockCogOutlined",
+      "file": "outline/159098-1933.svg"
     }
   },
   "rules": {

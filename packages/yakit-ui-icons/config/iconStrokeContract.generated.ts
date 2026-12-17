@@ -3784,6 +3784,51 @@ export const outlineStrokeContract = {
       },
     ],
   },
+  '159095-1983.svg': {
+    classification: 'adjustable',
+    file: '159095-1983.svg',
+    sha256: '96c23f41b05b099cbbdee3afdbc113b015d37f0941aebb20126f8c2ad83071fa',
+    targets: [
+      {
+        element: 'path',
+        expectedMatches: 1,
+        locator: [0],
+        role: 'adjustable-primary',
+        sourceDefault: '1.5',
+        surface: 'attribute',
+      },
+    ],
+  },
+  '159096-1993.svg': {
+    classification: 'adjustable',
+    file: '159096-1993.svg',
+    sha256: 'fb33aa12209a374b32078d68e2963165eb6b155dc56c5f0c86f229f42bfcd133',
+    targets: [
+      {
+        element: 'path',
+        expectedMatches: 1,
+        locator: [0],
+        role: 'adjustable-primary',
+        sourceDefault: '1.5',
+        surface: 'attribute',
+      },
+    ],
+  },
+  '159098-1933.svg': {
+    classification: 'adjustable',
+    file: '159098-1933.svg',
+    sha256: 'd1703e5c3ac4d2efb9a8e6bd6e92ed9b4f140cb4d6a0f3ee6cc06c338eba418f',
+    targets: [
+      {
+        element: 'path',
+        expectedMatches: 1,
+        locator: [0],
+        role: 'adjustable-primary',
+        sourceDefault: '1.5',
+        surface: 'attribute',
+      },
+    ],
+  },
   '16884-235418.svg': {
     classification: 'adjustable',
     file: '16884-235418.svg',
