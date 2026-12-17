@@ -5896,6 +5896,96 @@
       },
       "retrievedAt": "2026-12-11T00:00:00.000Z",
       "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/159059-1964.json"
+    },
+    {
+      "nodeId": "159095:1983",
+      "name": "Outline/FileJson2",
+      "groupNodeId": "46824:1930",
+      "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/159095-1983.svg",
+      "nodeType": "COMPONENT",
+      "nodeSize": {
+        "width": 24,
+        "height": 24
+      },
+      "colorBindings": {
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159095:1982"],
+            "targets": [
+              {
+                "locator": [0],
+                "attribute": "stroke",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
+      },
+      "retrievedAt": "2026-12-17T07:26:05.320Z",
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/159095-1983.json"
+    },
+    {
+      "nodeId": "159096:1993",
+      "name": "Outline/privacy",
+      "groupNodeId": "46824:1930",
+      "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/159096-1993.svg",
+      "nodeType": "COMPONENT",
+      "nodeSize": {
+        "width": 24,
+        "height": 24
+      },
+      "colorBindings": {
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159096:1991"],
+            "targets": [
+              {
+                "locator": [0],
+                "attribute": "stroke",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
+      },
+      "retrievedAt": "2026-12-17T07:26:05.320Z",
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/159096-1993.json"
+    },
+    {
+      "nodeId": "159098:1933",
+      "name": "Outline/clock-cog",
+      "groupNodeId": "46824:1930",
+      "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/159098-1933.svg",
+      "nodeType": "COMPONENT",
+      "nodeSize": {
+        "width": 24,
+        "height": 24
+      },
+      "colorBindings": {
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159098:1932"],
+            "targets": [
+              {
+                "locator": [0],
+                "attribute": "stroke",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
+      },
+      "retrievedAt": "2026-12-17T07:26:05.320Z",
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/159098-1933.json"
     }
   ]
 }

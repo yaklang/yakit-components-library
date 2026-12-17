@@ -2742,6 +2742,27 @@ export const figmaIconNameCatalog = [
     sourceStatus: 'current',
   },
   {
+    exportName: 'FileJson2Outlined',
+    figmaName: 'Outline/FileJson2',
+    family: 'outline',
+    sourceNodeId: '159095:1983',
+    sourceStatus: 'current',
+  },
+  {
+    exportName: 'PrivacyOutlined',
+    figmaName: 'Outline/privacy',
+    family: 'outline',
+    sourceNodeId: '159096:1993',
+    sourceStatus: 'current',
+  },
+  {
+    exportName: 'ClockCogOutlined',
+    figmaName: 'Outline/clock-cog',
+    family: 'outline',
+    sourceNodeId: '159098:1933',
+    sourceStatus: 'current',
+  },
+  {
     exportName: 'MailSolid',
     figmaName: 'Solid/Mail',
     family: 'solid',

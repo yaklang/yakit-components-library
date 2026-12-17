@@ -391,6 +391,9 @@ import CVEOutlinedSvg from './159022-1994.svg?react'
 import ImageDone02OutlinedSvg from './159054-15127.svg?react'
 import ImageNotFound01OutlinedSvg from './159054-15128.svg?react'
 import WebFuzzerOutlinedSvg from './159059-1964.svg?react'
+import FileJson2OutlinedSvg from './159095-1983.svg?react'
+import PrivacyOutlinedSvg from './159096-1993.svg?react'
+import ClockCogOutlinedSvg from './159098-1933.svg?react'
 export const MailOutlined = createIcon(MailOutlinedSvg, 'MailOutlined')
 export const LocationMarkerOutlined = createIcon(LocationMarkerOutlinedSvg, 'LocationMarkerOutlined')
 export const ColorSwatchOutlined = createIcon(ColorSwatchOutlinedSvg, 'ColorSwatchOutlined')
@@ -793,3 +796,6 @@ export const CVEOutlined = createIcon(CVEOutlinedSvg, 'CVEOutlined')
 export const ImageDone02Outlined = createIcon(ImageDone02OutlinedSvg, 'ImageDone02Outlined')
 export const ImageNotFound01Outlined = createIcon(ImageNotFound01OutlinedSvg, 'ImageNotFound01Outlined')
 export const WebFuzzerOutlined = createIcon(WebFuzzerOutlinedSvg, 'WebFuzzerOutlined')
+export const FileJson2Outlined = createIcon(FileJson2OutlinedSvg, 'FileJson2Outlined')
+export const PrivacyOutlined = createIcon(PrivacyOutlinedSvg, 'PrivacyOutlined')
+export const ClockCogOutlined = createIcon(ClockCogOutlinedSvg, 'ClockCogOutlined')
