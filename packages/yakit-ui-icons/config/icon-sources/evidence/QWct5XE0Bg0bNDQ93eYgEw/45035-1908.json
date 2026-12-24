@@ -1,5 +1,62 @@
 {
   "captured": {
-    "mcpNodeResponse": "NAME: \"Yakit Design System V1.0\"\n\nGLOBAL_VARS:\nfill_ebde75f0:\n  - '#353639'\n\nCOMPONENTS:\n45035:1908:\n  id: 45035:1908\n  key: 7ca7daecbdda043995fccd97f1f3ea75b2b3102d\n  name: Outline/Data Comparison\n\nNODES:\n[COMPONENT] \"Outline/Data Comparison\" #45035:1908 layout={\"mode\":\"none\",\"sizing\":{}}\n  [IMAGE-SVG] #45025:5695 layout={\"mode\":\"none\",\"sizing\":{},\"locationRelativeToParent\":{\"x\":3,\"y\":4},\"dimensions\":{\"width\":9,\"height\":16}} strokes=fill_ebde75f0 strokeWeight=2px borderRadius=\"2px 2px 2px 2px\"\n  [IMAGE-SVG] \"Vector\" #45025:5700 layout={\"mode\":\"none\",\"sizing\":{},\"locationRelativeToParent\":{\"x\":8,\"y\":8},\"dimensions\":{\"width\":3,\"height\":0}} strokes=fill_ebde75f0 strokeWeight=2px\n  [IMAGE-SVG] \"Vector\" #45025:5702 layout={\"mode\":\"none\",\"sizing\":{},\"locationRelativeToParent\":{\"x\":7,\"y\":12},\"dimensions\":{\"width\":4,\"height\":0}} strokes=fill_ebde75f0 strokeWeight=2px\n  [IMAGE-SVG] \"Vector\" #45025:5704 layout={\"mode\":\"none\",\"sizing\":{},\"locationRelativeToParent\":{\"x\":7,\"y\":16},\"dimensions\":{\"width\":4,\"height\":0}} strokes=fill_ebde75f0 strokeWeight=2px\n  [IMAGE-SVG] \"Subtract\" #45025:5696 layout={\"mode\":\"none\",\"sizing\":{},\"locationRelativeToParent\":{\"x\":11,\"y\":3},\"dimensions\":{\"width\":11,\"height\":18}} fills=fill_ebde75f0 opacity=0.5\n  [IMAGE-SVG] \"Vector\" #45025:5707 layout={\"mode\":\"none\",\"sizing\":{},\"locationRelativeToParent\":{\"x\":15,\"y\":8},\"dimensions\":{\"width\":3,\"height\":0}} strokes=fill_ebde75f0 strokeWeight=2px opacity=0.5\n  [IMAGE-SVG] \"Vector\" #45025:5708 layout={\"mode\":\"none\",\"sizing\":{},\"locationRelativeToParent\":{\"x\":15,\"y\":12},\"dimensions\":{\"width\":1,\"height\":0}} strokes=fill_ebde75f0 strokeWeight=2px opacity=0.5\n  [IMAGE-SVG] \"Vector\" #45025:5709 layout={\"mode\":\"none\",\"sizing\":{},\"locationRelativeToParent\":{\"x\":15,\"y\":16},\"dimensions\":{\"width\":2,\"height\":0}} strokes=fill_ebde75f0 strokeWeight=2px opacity=0.5\n  [IMAGE-SVG] #45025:5699 layout={\"mode\":\"none\",\"sizing\":{},\"locationRelativeToParent\":{\"x\":12,\"y\":2},\"dimensions\":{\"width\":0,\"height\":20}} strokes=fill_ebde75f0 strokeWeight=2px"
+    "source": {
+      "format": "local-fig/fig-kiwi",
+      "fileName": "Yakit Design System V1.0.1（new）.fig",
+      "sourceExportedAt": "2026-12-24T12:20:00.749Z",
+      "canvasSha256": "5e0f1d3fd9281a8c1e1cfe475ea2593cbb92ad295533966274dc1b8eed7994a0",
+      "nodeId": "45035:1908",
+      "groupNodeId": "46824:1930"
+    },
+    "extraction": {
+      "children": [
+        {
+          "sourceNodeId": "159149:1960",
+          "name": "Rectangle 107",
+          "opacity": 0.4,
+          "vectorNetworkBlob": 45730,
+          "strokeGeometryBlob": 45731,
+          "transform": {
+            "m00": 1,
+            "m01": 0,
+            "m02": 14,
+            "m10": 0,
+            "m11": 1,
+            "m12": 4
+          }
+        },
+        {
+          "sourceNodeId": "159149:1927",
+          "name": "Vector",
+          "opacity": 0.4,
+          "vectorNetworkBlob": 45728,
+          "strokeGeometryBlob": 45729,
+          "transform": {
+            "m00": 1,
+            "m01": 0,
+            "m02": 15,
+            "m10": 0,
+            "m11": 1,
+            "m12": 8
+          }
+        },
+        {
+          "sourceNodeId": "159149:1926",
+          "name": "Vector",
+          "opacity": 1,
+          "vectorNetworkBlob": 45726,
+          "strokeGeometryBlob": 45727,
+          "transform": {
+            "m00": 1,
+            "m01": 0,
+            "m02": 3,
+            "m10": 0,
+            "m11": 1,
+            "m12": 2
+          }
+        }
+      ],
+      "method": "Centerline paths from vector network vertices and tangents, checked against the stored stroke geometry."
+    }
   }
 }
