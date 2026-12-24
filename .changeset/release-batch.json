@@ -1,28 +1,28 @@
 {
   "kind": "version",
-  "base": "104f28d9c3a5d2a739b14bb462314f1a2f1afde6",
+  "base": "1516ba0810dabc372503cc77a1975aa7e097dece",
   "scope": [
     {
       "name": "@yakit-libs/yakit-ui-icons",
-      "version": "0.3.8"
+      "version": "0.3.9"
     }
   ],
   "details": {
     "@yakit-libs/yakit-ui-icons": {
-      "previous": "0.3.7",
+      "previous": "0.3.8",
       "changesets": [
         {
-          "id": "add-file-json-privacy-clock-cog-icons",
-          "commit": "104f28d9c3a5d2a739b14bb462314f1a2f1afde6"
+          "id": "update-data-comparison-icon",
+          "commit": "1516ba0810dabc372503cc77a1975aa7e097dece"
         }
       ],
       "prs": [
         {
-          "number": 94,
-          "title": "chore(icons): 补充 FileJson2、Privacy 与 ClockCog 的发布说明"
+          "number": 96,
+          "title": "fix(icons): 同步 DataComparisonOutlined 为全纯描边并更新透明度"
         }
       ],
-      "notes": "### Patch Changes\n\n- 104f28d: 新增 `FileJson2Outlined`、`PrivacyOutlined` 和 `ClockCogOutlined` 三个线性图标，可从包根入口或 `@yakit-libs/yakit-ui-icons/outline` 导入。三个图标的画布均为 24×24，默认描边宽度为 1.5，可通过 `svgProps.strokeWidth` 调整。"
+      "notes": "### Patch Changes\n\n- 1516ba0: 按最新 Figma 设计稿更新 `DataComparisonOutlined` 线性图标：将右侧轮廓由固定填充改为真实描边，所有线条默认描边宽度均为 1.5 且完整支持通过 `svgProps.strokeWidth` 调整；右侧辅助线条与轮廓的透明度由 `0.5` 调整为 `0.4`。组件名称、画布尺寸（24×24）与公开导入路径不变。"
     }
   },
   "companions": {}
