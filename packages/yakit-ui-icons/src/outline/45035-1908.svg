@@ -1,11 +1,5 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M12 4H5C3.89543 4 3 4.89543 3 6V18C3 19.1046 3.89543 20 5 20H12V4Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
-<path d="M11 8H8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
-<path d="M11 12H7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
-<path d="M11 16H7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
-<path opacity="0.5" d="M12 21C11.4477 21 11 20.5523 11 20V4C11 3.44772 11.4477 3 12 3V21ZM19 3C20.6569 3 22 4.34315 22 6V18C22 19.6569 20.6569 21 19 21H14V19H19C19.5523 19 20 18.5523 20 18V6C20 5.44772 19.5523 5 19 5H14V3H19Z" fill="currentColor"/>
-<path opacity="0.5" d="M18 8H15" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
-<path opacity="0.5" d="M16 12H15" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
-<path opacity="0.5" d="M17 16H15" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
-<path d="M12 2V22" stroke-width="1.5" stroke-linecap="round" stroke="currentColor"/>
+<path data-node-id="159149:1960" opacity="0.4" d="M14 4 L19 4 C20.104569 4 21 4.895431 21 6 L21 18 C21 19.104569 20.104569 20 19 20 L14 20" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+<path data-node-id="159149:1927" opacity="0.4" d="M18 8 L15 8 M16 12 L15 12 M17 16 L15 16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path data-node-id="159149:1926" d="M11 8 L8 8 M11 12 L7 12 M11 16 L7 16 M12 2 L12 22 M5 4 L12 4 L12 20 L5 20 C3.89543 20 3 19.104569 3 18 L3 6 C3 4.895431 3.895431 4 5 4 Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

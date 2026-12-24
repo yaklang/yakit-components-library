@@ -4742,11 +4742,39 @@
       "groupNodeId": "46824:1930",
       "svgFile": "svg/QWct5XE0Bg0bNDQ93eYgEw/45035-1908.svg",
       "colorBindings": {
-        "status": "unknown",
-        "bindings": []
+        "status": "captured",
+        "bindings": [
+          {
+            "figmaVariableId": "VariableID:34701:3820",
+            "fallbackHex": "#353639",
+            "sourceNodeIds": ["159149:1960", "159149:1927", "159149:1926"],
+            "targets": [
+              {
+                "locator": [0],
+                "attribute": "stroke",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [1],
+                "attribute": "stroke",
+                "expectedValue": "#353639"
+              },
+              {
+                "locator": [2],
+                "attribute": "stroke",
+                "expectedValue": "#353639"
+              }
+            ]
+          }
+        ]
       },
       "nodeType": "COMPONENT",
-      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/45035-1908.json"
+      "evidenceFile": "evidence/QWct5XE0Bg0bNDQ93eYgEw/45035-1908.json",
+      "nodeSize": {
+        "width": 24,
+        "height": 24
+      },
+      "retrievedAt": "2026-12-24T12:20:00.749Z"
     },
     {
       "nodeId": "45031:5719",

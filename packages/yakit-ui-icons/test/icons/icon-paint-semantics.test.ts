@@ -75,7 +75,7 @@ describe('Outline icon paint semantics in Chromium', { timeout: 15000 }, () => {
     expect(results.rocketTransparent.background).toBe('rgba(0, 0, 0, 0)')
   })
 
-  it('keeps DataCompare secondary strokes at half opacity for default, custom and inherited colors', async () => {
+  it('keeps DataCompare secondary strokes at 0.4 opacity for default, custom and inherited colors', async () => {
     await page.getByTestId('data-compare-default').waitFor()
     const results = await page.evaluate(() => {
       const toHex = (color: string) => {
@@ -92,12 +92,14 @@ describe('Outline icon paint semantics in Chromium', { timeout: 15000 }, () => {
       }
       const inspect = (testId: string) => {
         const svg = document.querySelector<SVGSVGElement>(`[data-testid="${testId}"]`)!
-        const relativePath = svg.querySelector<SVGPathElement>('path[opacity="0.5"][stroke]')!
-        const style = getComputedStyle(relativePath)
+        const relativePaths = [...svg.querySelectorAll<SVGPathElement>('path[opacity="0.4"][stroke]')]
+        const styles = relativePaths.map((path) => getComputedStyle(path))
         return {
           base: toHex(getComputedStyle(svg).color),
-          opacity: style.opacity,
-          secondary: toHex(style.stroke),
+          secondaryCount: relativePaths.length,
+          filledCount: svg.querySelectorAll('path[fill]:not([fill="none"])').length,
+          opacities: styles.map((style) => style.opacity),
+          secondaries: styles.map((style) => toHex(style.stroke)),
         }
       }
       return {
@@ -107,8 +109,26 @@ describe('Outline icon paint semantics in Chromium', { timeout: 15000 }, () => {
       }
     })
 
-    expect(results.default).toEqual({ base: '#353639', opacity: '0.5', secondary: '#353639' })
-    expect(results.custom).toEqual({ base: '#123456', opacity: '0.5', secondary: '#123456' })
-    expect(results.inherit).toEqual({ base: '#0A0A0A', opacity: '0.5', secondary: '#0A0A0A' })
+    expect(results.default).toEqual({
+      base: '#353639',
+      secondaryCount: 2,
+      filledCount: 0,
+      opacities: ['0.4', '0.4'],
+      secondaries: ['#353639', '#353639'],
+    })
+    expect(results.custom).toEqual({
+      base: '#123456',
+      secondaryCount: 2,
+      filledCount: 0,
+      opacities: ['0.4', '0.4'],
+      secondaries: ['#123456', '#123456'],
+    })
+    expect(results.inherit).toEqual({
+      base: '#0A0A0A',
+      secondaryCount: 2,
+      filledCount: 0,
+      opacities: ['0.4', '0.4'],
+      secondaries: ['#0A0A0A', '#0A0A0A'],
+    })
   })
 })

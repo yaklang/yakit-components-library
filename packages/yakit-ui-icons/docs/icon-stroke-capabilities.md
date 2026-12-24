@@ -27,7 +27,7 @@ Outline 中实际存在的描边默认使用 1.5 SVG 单位，支持 `svgProps.s
 | SpeechToTextOutlined          |
 | SpeechToText2Outlined         |
 
-`RocketLaunchOffOutlined`、`DataComparisonOutlined` 包含填充与描边，只有描边部分受线宽参数影响。`StarOffOutlined`、`RocketLaunchOffOutlined` 使用远端的白色覆盖线，在深色或透明背景上会保留该白色，不再替换为本地透明擦除蒙版。
+`RocketLaunchOffOutlined` 包含填充与描边，只有描边部分受线宽参数影响（`DataComparisonOutlined` 已同步为全纯描边，所有线条均支持线宽参数）。`StarOffOutlined`、`RocketLaunchOffOutlined` 使用远端的白色覆盖线，在深色或透明背景上会保留该白色，不再替换为本地透明擦除蒙版。
 
 2026-11-11 重新获取指定的六个节点后，`BugOutlined`、`AddPayloadOutlined` 同步为原稿填充路径；`ImportSolid` 不再使用黑白蒙版，`PillSolid` 改为主色填充配合 0.5 透明度。PaperAirplaneSolid、PaintbrushSolid 原稿未变，仍保留裁剪定义。公开名称和导入路径不变。
 
