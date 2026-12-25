@@ -1,0 +1,75 @@
+name: release-notify
+
+on:
+  workflow_run:
+    workflows:
+      - Publish Yakit UI packages
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 运行模式（notify 按指定发布运行补发通知；probe 发送连通性测试）
+        type: choice
+        default: notify
+        options:
+          - notify
+          - probe
+      run_id:
+        description: Publish Yakit UI packages 的运行 ID（notify 模式必填）
+        required: false
+        type: string
+      dry_run:
+        description: 仅打印卡片 JSON，不真正发送到飞书
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/ci/release-notify.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.12.0
+          package-manager-cache: false
+
+      - name: 检查必填配置
+        id: guard
+        env:
+          RELEASE_NOTIFY_WEBHOOK_URL: ${{ secrets.RELEASE_NOTIFY_WEBHOOK_URL }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+        run: |
+          if [ -z "$RELEASE_NOTIFY_WEBHOOK_URL" ] && [ "$DRY_RUN" != "true" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 RELEASE_NOTIFY_WEBHOOK_URL，跳过本次运行"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 发送飞书发版通知
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_NOTIFY_WEBHOOK_URL: ${{ secrets.RELEASE_NOTIFY_WEBHOOK_URL }}
+          RELEASE_NOTIFY_SECRET: ${{ secrets.RELEASE_NOTIFY_SECRET }}
+          RELEASE_NOTIFY_KEYWORD: ${{ vars.RELEASE_NOTIFY_KEYWORD }}
+          RELEASE_NOTIFY_MSG_TYPE: ${{ vars.RELEASE_NOTIFY_MSG_TYPE }}
+          RELEASE_NOTIFY_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || '' }}
+          RELEASE_NOTIFY_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || '' }}
+          RELEASE_NOTIFY_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || '' }}
+        run: node scripts/ci/release-notify.mjs
