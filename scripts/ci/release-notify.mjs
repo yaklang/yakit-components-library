@@ -65,6 +65,8 @@ export const PACKAGES = [
 ]
 
 const STORYBOOK_ZIP_PATTERN = /^storybook-ui-.*\.zip$/i
+const NPMMIRROR_DIRECT_ORIGIN = 'https://registry-direct.npmmirror.com'
+const NPMMIRROR_SYNC_PAGE_ORIGIN = 'https://npmmirror.com/sync'
 
 function readFeishuCode(json) {
   const raw = json?.code ?? json?.StatusCode
@@ -482,6 +484,81 @@ function batchHasPackageVersion(batch, name, version) {
   return Boolean(batch?.scope?.some((item) => item?.name === name && item?.version === version))
 }
 
+// ---------------------------------------------------------------- 淘宝源状态探测
+
+export async function checkNpmmirrorVersion(name, version, options = {}) {
+  const { fetchImpl = fetch, timeoutMs = 8000, logger } = options
+  if (!name || !version) return false
+  const url = `${NPMMIRROR_DIRECT_ORIGIN}/${encodeURIComponent(name)}/${encodeURIComponent(version)}`
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(Math.min(timeoutMs, 8000)),
+    })
+    if (!response.ok) {
+      logger?.warn?.(`淘宝源暂未查到 ${name}@${version}：HTTP ${response.status}`)
+      return false
+    }
+    const data = await response.json()
+    const matched = data?.name === name && data?.version === version
+    if (!matched) {
+      logger?.warn?.(`淘宝源返回版本不匹配：期望 ${name}@${version}，实际 ${data?.name}@${data?.version}`)
+    }
+    return matched
+  } catch (error) {
+    logger?.warn?.(`查询淘宝源 ${name}@${version} 失败：${error?.name === 'TimeoutError' ? '请求超时' : '网络异常'}`)
+    return false
+  }
+}
+
+export function formatNpmmirrorStatus(packages, options = {}) {
+  const { plainText = false } = options
+  const list = Array.isArray(packages) ? packages : []
+  const syncUrl = (pkg) => `${NPMMIRROR_SYNC_PAGE_ORIGIN}/${pkg.name}`
+  const syncedCount = list.filter((pkg) => pkg?.npmmirrorSynced === true).length
+
+  if (list.length > 0 && syncedCount === list.length) {
+    return plainText ? '淘宝源：更新成功' : '**淘宝源**：<font color="green">更新成功</font>'
+  }
+
+  if (list.length === 1) {
+    const url = syncUrl(list[0])
+    return plainText
+      ? `淘宝源：更新失败，建议手动更新一下（${url}）`
+      : `**淘宝源**：<font color="orange">更新失败，建议手动更新一下</font>（[前往同步](${url})）`
+  }
+
+  if (syncedCount === 0) {
+    if (plainText) {
+      const links = list.map((pkg) => `${pkg.shortName}: ${syncUrl(pkg)}`).join('，')
+      return `淘宝源：更新失败，建议手动更新一下（${links}）`
+    }
+    const links = list.map((pkg) => `[${pkg.shortName} 同步](${syncUrl(pkg)})`).join(' · ')
+    return `**淘宝源**：<font color="orange">更新失败，建议手动更新一下</font>（${links}）`
+  }
+
+  if (plainText) {
+    const items = list
+      .map((pkg) =>
+        pkg?.npmmirrorSynced === true
+          ? `${pkg.shortName} 更新成功`
+          : `${pkg.shortName} 更新失败，建议手动更新一下（${syncUrl(pkg)}）`,
+      )
+      .join('；')
+    return `淘宝源：${items}`
+  }
+
+  const items = list
+    .map((pkg) =>
+      pkg?.npmmirrorSynced === true
+        ? `${pkg.shortName} <font color="green">更新成功</font>`
+        : `${pkg.shortName} <font color="orange">更新失败，建议手动更新一下</font>（[${pkg.shortName} 同步](${syncUrl(pkg)})）`,
+    )
+    .join('；')
+  return `**淘宝源**：${items}`
+}
+
 // ---------------------------------------------------------------- 发版上下文解析
 
 function isPublishRun(run) {
@@ -572,12 +649,19 @@ export async function resolveReleaseContext(options = {}) {
       offlineDocs = extractStorybookAsset(release)
     }
 
+    const npmmirrorSynced = await checkNpmmirrorVersion(def.name, version, {
+      fetchImpl,
+      timeoutMs: Math.min(timeoutMs, 8000),
+      logger,
+    })
+
     packages.push({
       name: def.name,
       shortName: def.shortName,
       version,
       notes,
       changelogUrl: buildChangelogUrl(repo, def.dir, version),
+      npmmirrorSynced,
     })
   }
 
@@ -636,10 +720,12 @@ export function buildCard(releaseData, options = {}) {
           plainText: true,
         })
     const docsText = offlineDocs?.name && offlineDocs?.url ? `${offlineDocs.name} (${offlineDocs.url})` : '暂无'
+    const npmmirrorText = formatNpmmirrorStatus(packages, { plainText: true })
     const lines = [
       title,
       `包版本：${versionText}`,
       `安装命令：${installCmd}`,
+      npmmirrorText,
       `本次变更：\n${notesText}`,
       `离线文档：${docsText}`,
     ]
@@ -649,6 +735,7 @@ export function buildCard(releaseData, options = {}) {
 
   const versionMarkdown = `**包版本**：${packages.map((pkg) => `\`${pkg.name}@${pkg.version}\``).join('、')}`
   const installMarkdown = `**安装命令**：\`${installCmd}\``
+  const npmmirrorMarkdown = formatNpmmirrorStatus(packages)
   const changesBody = isDual
     ? packages
         .map((pkg) => {
@@ -671,7 +758,7 @@ export function buildCard(releaseData, options = {}) {
       ? `**离线文档**：[${escapeMarkdownLinkLabel(offlineDocs.name)}](${offlineDocs.url})`
       : '**离线文档**：暂无'
 
-  const contents = [versionMarkdown, installMarkdown, changesMarkdown, docsMarkdown]
+  const contents = [versionMarkdown, installMarkdown, npmmirrorMarkdown, changesMarkdown, docsMarkdown]
   const elements = contents.map((content, index) => ({
     tag: 'markdown',
     content,

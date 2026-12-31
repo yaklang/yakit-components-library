@@ -433,8 +433,20 @@ jobs:
           node-version: 24.12.0
           package-manager-cache: false
       - name: Download verified package files and Storybook
+        id: download
         run: node scripts/release/download-batch.mjs
       - run: node scripts/release/finish-batch-release.mjs
+      - name: Sync npmmirror
+        if: >-
+          always() && !cancelled() &&
+          steps.download.outcome == 'success' &&
+          needs.publish-icons.result == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ''
+          GITHUB_TOKEN: ''
+        run: node scripts/release/sync-npmmirror.mjs
 
   release-ui:
     needs: [prepare-release, verify-artifacts, publish-ui]
@@ -463,8 +475,20 @@ jobs:
           node-version: 24.12.0
           package-manager-cache: false
       - name: Download verified package files and Storybook
+        id: download
         run: node scripts/release/download-batch.mjs
       - run: node scripts/release/finish-batch-release.mjs
+      - name: Sync npmmirror
+        if: >-
+          always() && !cancelled() &&
+          steps.download.outcome == 'success' &&
+          needs.publish-ui.result == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ''
+          GITHUB_TOKEN: ''
+        run: node scripts/release/sync-npmmirror.mjs
 
   summary:
     needs: [route, manage-pr, prepare-release, build-and-test, verify-artifacts, publish-icons, publish-ui, release-icons, release-ui]
