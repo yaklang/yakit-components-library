@@ -10,10 +10,11 @@ test('PRs run CI and only main pushes enter automatic release routing', () => {
   assert.doesNotMatch(ci, /push:/)
   assert.match(read('publish.yml'), /push:\s*branches: \[main\]/)
 })
-test('platform jobs cover Windows and macOS; Linux checks are reused', () => {
+test('platform job covers Windows; Linux checks are reused and macOS is omitted', () => {
   const jobs = extractWorkflowJobs(read('ci.yml'))
   assert.match(jobs.get('icons'), /runs-on: ubuntu-latest/)
-  assert.match(jobs.get('icon-platforms'), /os: \[windows-latest, macos-latest\]/)
+  assert.match(jobs.get('icon-platforms'), /runs-on: windows-latest/)
+  assert.doesNotMatch(jobs.get('icon-platforms'), /macos-latest/)
   assert.match(jobs.get('icon-platforms'), /outputs.platforms == 'true'/)
 })
 test('aggregate preserves the required check and rejects failures or cancellation', () => {
