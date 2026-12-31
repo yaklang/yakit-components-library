@@ -6,8 +6,10 @@ import {
   buildBoundedCard,
   buildCard,
   buildSign,
+  checkNpmmirrorVersion,
   extractChangelogSection,
   formatChangesetNotes,
+  formatNpmmirrorStatus,
   githubApi,
   listRunJobs,
   main,
@@ -238,13 +240,14 @@ test('extractChangelogSection returns only the requested version section', () =>
 
 // ---------------------------------------------------------------- 卡片构建
 
-test('buildCard emits minimal 4-element card for single-package release', () => {
+test('buildCard emits 5-element card with green npmmirror status for single-package release', () => {
   const card = buildCard({
     packages: [
       {
         name: '@yakit-libs/yakit-ui-icons',
         shortName: 'Icons',
         version: '0.3.8',
+        npmmirrorSynced: true,
         notes: '### Patch Changes\n\n- 104f28d: 新增 `FileJson2Outlined` 图标。',
         changelogUrl:
           'https://github.com/yaklang/yakit-components-library/blob/main/packages/yakit-ui-icons/CHANGELOG.md#038',
@@ -262,26 +265,28 @@ test('buildCard emits minimal 4-element card for single-package release', () => 
   assert.equal(card.card.header.title.content, '组件库发版完成 · Icons v0.3.8')
 
   const elements = card.card.body.elements
-  assert.equal(elements.length, 4)
+  assert.equal(elements.length, 5)
   assert.ok(elements.every((el) => el.tag === 'markdown'))
   assert.equal(elements[0].content, '**包版本**：`@yakit-libs/yakit-ui-icons@0.3.8`')
   assert.equal(elements[1].content, '**安装命令**：`pnpm add @yakit-libs/yakit-ui-icons@0.3.8`')
-  assert.equal(elements[2].content, '**本次变更**：\n- 新增 `FileJson2Outlined` 图标。')
+  assert.equal(elements[2].content, '**淘宝源**：<font color="green">更新成功</font>')
+  assert.equal(elements[3].content, '**本次变更**：\n- 新增 `FileJson2Outlined` 图标。')
   assert.equal(
-    elements[3].content,
+    elements[4].content,
     '**离线文档**：[storybook-ui-0.3.0-icons-0.3.8.zip](https://github.com/yaklang/yakit-components-library/releases/download/tag/storybook-ui-0.3.0-icons-0.3.8.zip)',
   )
   assert.equal(elements[0].margin, '0px 0px 8px 0px')
-  assert.equal(elements[3].margin, '0px 0px 0px 0px')
+  assert.equal(elements[4].margin, '0px 0px 0px 0px')
 })
 
-test('buildCard merges dual-package release into one card with shared install command and docs', () => {
+test('buildCard merges dual-package release into one card with shared install command, npmmirror status and docs', () => {
   const card = buildCard({
     packages: [
       {
         name: '@yakit-libs/yakit-ui-icons',
         shortName: 'Icons',
         version: '0.3.8',
+        npmmirrorSynced: true,
         notes: '### Patch Changes\n\n- 104f28d: 新增 `ClockCogOutlined`。',
         changelogUrl:
           'https://github.com/yaklang/yakit-components-library/blob/main/packages/yakit-ui-icons/CHANGELOG.md#038',
@@ -290,6 +295,7 @@ test('buildCard merges dual-package release into one card with shared install co
         name: '@yakit-libs/yakit-ui',
         shortName: 'UI',
         version: '0.4.0',
+        npmmirrorSynced: false,
         notes: '### Minor Changes\n\n- abcdef1: 新增 `Modal` 组件。',
         changelogUrl:
           'https://github.com/yaklang/yakit-components-library/blob/main/packages/yakit-ui/CHANGELOG.md#040',
@@ -303,7 +309,7 @@ test('buildCard merges dual-package release into one card with shared install co
 
   assert.equal(card.card.header.title.content, '组件库发版完成 · Icons v0.3.8 + UI v0.4.0')
   const elements = card.card.body.elements
-  assert.equal(elements.length, 4)
+  assert.equal(elements.length, 5)
   assert.equal(elements[0].content, '**包版本**：`@yakit-libs/yakit-ui-icons@0.3.8`、`@yakit-libs/yakit-ui@0.4.0`')
   assert.equal(
     elements[1].content,
@@ -311,11 +317,74 @@ test('buildCard merges dual-package release into one card with shared install co
   )
   assert.equal(
     elements[2].content,
-    '**本次变更**：\n**`@yakit-libs/yakit-ui-icons`**\n- 新增 `ClockCogOutlined`。\n\n**`@yakit-libs/yakit-ui`**\n- 新增 `Modal` 组件。',
+    '**淘宝源**：Icons <font color="green">更新成功</font>；UI <font color="orange">更新失败，建议手动更新一下</font>（[UI 同步](https://npmmirror.com/sync/@yakit-libs/yakit-ui)）',
   )
   assert.equal(
     elements[3].content,
+    '**本次变更**：\n**`@yakit-libs/yakit-ui-icons`**\n- 新增 `ClockCogOutlined`。\n\n**`@yakit-libs/yakit-ui`**\n- 新增 `Modal` 组件。',
+  )
+  assert.equal(
+    elements[4].content,
     '**离线文档**：[storybook-ui-0.4.0-icons-0.3.8.zip](https://github.com/yaklang/yakit-components-library/releases/download/tag/storybook-ui-0.4.0-icons-0.3.8.zip)',
+  )
+})
+
+test('formatNpmmirrorStatus and checkNpmmirrorVersion cover success, failure, partial and error states', async () => {
+  const iconsPkg = { name: '@yakit-libs/yakit-ui-icons', shortName: 'Icons' }
+  const uiPkg = { name: '@yakit-libs/yakit-ui', shortName: 'UI' }
+
+  assert.equal(
+    formatNpmmirrorStatus([{ ...iconsPkg, npmmirrorSynced: false }]),
+    '**淘宝源**：<font color="orange">更新失败，建议手动更新一下</font>（[前往同步](https://npmmirror.com/sync/@yakit-libs/yakit-ui-icons)）',
+  )
+  assert.equal(
+    formatNpmmirrorStatus([
+      { ...iconsPkg, npmmirrorSynced: false },
+      { ...uiPkg, npmmirrorSynced: false },
+    ]),
+    '**淘宝源**：<font color="orange">更新失败，建议手动更新一下</font>（[Icons 同步](https://npmmirror.com/sync/@yakit-libs/yakit-ui-icons) · [UI 同步](https://npmmirror.com/sync/@yakit-libs/yakit-ui)）',
+  )
+  assert.equal(
+    formatNpmmirrorStatus(
+      [
+        { ...iconsPkg, npmmirrorSynced: true },
+        { ...uiPkg, npmmirrorSynced: false },
+      ],
+      { plainText: true },
+    ),
+    '淘宝源：Icons 更新成功；UI 更新失败，建议手动更新一下（https://npmmirror.com/sync/@yakit-libs/yakit-ui）',
+  )
+
+  const logger = createSilentLogger()
+  assert.equal(
+    await checkNpmmirrorVersion(iconsPkg.name, '0.3.9', {
+      logger,
+      fetchImpl: async () => jsonResponse({ name: iconsPkg.name, version: '0.3.9' }),
+    }),
+    true,
+  )
+  assert.equal(
+    await checkNpmmirrorVersion(iconsPkg.name, '0.3.9', {
+      logger,
+      fetchImpl: async () => jsonResponse({ name: iconsPkg.name, version: '0.3.8' }),
+    }),
+    false,
+  )
+  assert.equal(
+    await checkNpmmirrorVersion(iconsPkg.name, '0.3.9', {
+      logger,
+      fetchImpl: async () => new Response(null, { status: 404 }),
+    }),
+    false,
+  )
+  assert.equal(
+    await checkNpmmirrorVersion(iconsPkg.name, '0.3.9', {
+      logger,
+      fetchImpl: async () => {
+        throw new Error('network down')
+      },
+    }),
+    false,
   )
 })
 
@@ -327,6 +396,7 @@ test('buildCard supports text mode and neutralizes angle brackets', () => {
           name: '@yakit-libs/yakit-ui-icons',
           shortName: 'Icons',
           version: '0.3.8',
+          npmmirrorSynced: false,
           notes: '### Patch Changes\n\n- 104f28d: 测试 <at id=all>',
           changelogUrl:
             'https://github.com/yaklang/yakit-components-library/blob/main/packages/yakit-ui-icons/CHANGELOG.md#038',
@@ -341,6 +411,7 @@ test('buildCard supports text mode and neutralizes angle brackets', () => {
   assert.doesNotMatch(payload.content.text, /<at id=all>/)
   assert.match(payload.content.text, /＜at id=all＞/)
   assert.match(payload.content.text, /^组件库发版完成 · Icons v0\.3\.8\n包版本：/m)
+  assert.match(payload.content.text, /淘宝源：更新失败，建议手动更新一下/)
   assert.match(payload.content.text, /离线文档：暂无/)
 })
 
@@ -352,6 +423,7 @@ test('buildBoundedCard shrinks oversized notes under Feishu 20KB limit', () => {
         name: '@yakit-libs/yakit-ui',
         shortName: 'UI',
         version: '0.4.0',
+        npmmirrorSynced: true,
         notes: hugeNotes,
         changelogUrl:
           'https://github.com/yaklang/yakit-components-library/blob/main/packages/yakit-ui/CHANGELOG.md#040',
@@ -363,7 +435,7 @@ test('buildBoundedCard shrinks oversized notes under Feishu 20KB limit', () => {
     },
   })
   assert.ok(Buffer.byteLength(JSON.stringify(card), 'utf8') <= 20 * 1024)
-  assert.match(card.card.body.elements[2].content, /……/)
+  assert.match(card.card.body.elements[3].content, /……/)
 })
 
 // ---------------------------------------------------------------- 签名与发送
@@ -562,6 +634,9 @@ test('main sends signed single-package card for workflow_run release', async () 
         ],
       })
     }
+    if (url.startsWith('https://registry-direct.npmmirror.com/')) {
+      return jsonResponse({ name: '@yakit-libs/yakit-ui-icons', version: '0.3.8' })
+    }
     throw new Error(`Unexpected URL: ${url}`)
   }
 
@@ -600,7 +675,8 @@ test('main sends signed single-package card for workflow_run release', async () 
   assert.equal(payload.timestamp, String(Math.floor(now / 1000)))
   assert.equal(payload.sign, buildSign('top-secret', Math.floor(now / 1000)))
   assert.equal(payload.card.header.title.content, '发布通知 组件库发版完成 · Icons v0.3.8')
-  assert.equal(payload.card.body.elements.length, 4)
+  assert.equal(payload.card.body.elements.length, 5)
+  assert.equal(payload.card.body.elements[2].content, '**淘宝源**：<font color="green">更新成功</font>')
 })
 
 test('main sends one merged card for dual-package release', async () => {
@@ -644,6 +720,12 @@ test('main sends one merged card for dual-package release', async () => {
         ],
       })
     }
+    if (url.startsWith('https://registry-direct.npmmirror.com/%40yakit-libs%2Fyakit-ui-icons/0.3.9')) {
+      return jsonResponse({ name: '@yakit-libs/yakit-ui-icons', version: '0.3.9' })
+    }
+    if (url.startsWith('https://registry-direct.npmmirror.com/%40yakit-libs%2Fyakit-ui/0.4.0')) {
+      return new Response(null, { status: 404 })
+    }
     throw new Error(`Unexpected URL: ${url}`)
   }
 
@@ -675,6 +757,10 @@ test('main sends one merged card for dual-package release', async () => {
   assert.match(
     sent[0].card.body.elements[1].content,
     /@yakit-libs\/yakit-ui-icons@0\.3\.9 @yakit-libs\/yakit-ui@0\.4\.0/,
+  )
+  assert.equal(
+    sent[0].card.body.elements[2].content,
+    '**淘宝源**：Icons <font color="green">更新成功</font>；UI <font color="orange">更新失败，建议手动更新一下</font>（[UI 同步](https://npmmirror.com/sync/@yakit-libs/yakit-ui)）',
   )
 })
 
@@ -723,6 +809,9 @@ test('main falls back to package.json and target_commitish/CHANGELOG during rest
     if (url.includes(`/contents/packages/yakit-ui/CHANGELOG.md?ref=${targetSha}`)) {
       return textResponse('# @yakit-libs/yakit-ui\n\n## 0.3.0\n\n### Minor Changes\n\n- 12dfa14: 新增表单组件。\n')
     }
+    if (url.startsWith('https://registry-direct.npmmirror.com/')) {
+      throw new Error('npmmirror unreachable')
+    }
     throw new Error(`Unexpected URL: ${url}`)
   }
 
@@ -751,7 +840,11 @@ test('main falls back to package.json and target_commitish/CHANGELOG during rest
   assert.equal(res.ok, true)
   assert.equal(sent.length, 1)
   assert.equal(sent[0].card.header.title.content, '组件库发版完成 · UI v0.3.0')
-  assert.equal(sent[0].card.body.elements[2].content, '**本次变更**：\n- 新增表单组件。')
+  assert.equal(
+    sent[0].card.body.elements[2].content,
+    '**淘宝源**：<font color="orange">更新失败，建议手动更新一下</font>（[前往同步](https://npmmirror.com/sync/@yakit-libs/yakit-ui)）',
+  )
+  assert.equal(sent[0].card.body.elements[3].content, '**本次变更**：\n- 新增表单组件。')
 })
 
 test('main supports probe mode and dry-run skips HTTP POST', async () => {

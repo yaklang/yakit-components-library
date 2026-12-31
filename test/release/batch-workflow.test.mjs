@@ -150,6 +150,22 @@ test('only the two ordered send jobs receive npm authority and both require veri
   }
   assert.match(jobs.get('publish-ui'), /needs.publish-icons.result == 'success'/)
   assert.doesNotMatch(jobs.get('release-icons'), /needs.publish-ui/)
+  assert.doesNotMatch(jobs.get('publish-icons'), /sync-npmmirror/)
+  assert.doesNotMatch(jobs.get('publish-ui'), /sync-npmmirror/)
+  for (const [releaseJob, publishJob] of [
+    ['release-icons', 'publish-icons'],
+    ['release-ui', 'publish-ui'],
+  ]) {
+    const body = jobs.get(releaseJob)
+    assert.match(body, /id: download/)
+    assert.match(body, /name: Sync npmmirror/)
+    assert.match(body, new RegExp(`needs\\.${publishJob}\\.result == 'success'`))
+    assert.match(body, /continue-on-error: true/)
+    assert.match(body, /timeout-minutes: 3/)
+    assert.match(body, /GH_TOKEN: ''/)
+    assert.match(body, /GITHUB_TOKEN: ''/)
+    assert.match(body, /run: node scripts\/release\/sync-npmmirror\.mjs/)
+  }
   assert.match(jobs.get('summary'), /always\(\)/)
 })
 
